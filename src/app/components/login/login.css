@@ -1,0 +1,53 @@
+/* Tạo hiệu ứng nền chuyển màu (gradient) toàn màn hình */
+:host {
+  display: block;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* Khung Card đăng nhập */
+.card {
+  border: none;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  transition: transform 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+}
+
+/* Tiêu đề */
+h3 {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #4e54c8;
+}
+
+/* Ô nhập liệu (Input) */
+.form-control {
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid #dcdde1;
+  transition: all 0.3s;
+}
+
+.form-control:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+}
+
+/* Nút bấm Đăng nhập */
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: opacity 0.2s;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+  background: linear-gradient(135deg, #5a6fd6 0%, #623f92 100%);
+}

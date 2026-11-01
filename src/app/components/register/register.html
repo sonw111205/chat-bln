@@ -1,0 +1,32 @@
+<div class="container d-flex justify-content-center align-items-center vh-100">
+  <div class="card p-4 shadow-lg" style="width: 400px; border-radius: 12px;">
+    <h3 class="text-center mb-4 text-success font-weight-bold">ĐĂNG KÝ TÀI KHOẢN</h3>
+    
+    <form (ngSubmit)="onRegister()">
+      <!-- Thêm lại ô nhập Tên tài khoản -->
+      <div class="mb-3">
+        <label class="form-label">Tên tài khoản</label>
+        <input type="text" class="form-control" [(ngModel)]="registerData.username" name="username" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-control" [(ngModel)]="registerData.email" name="email" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Mật khẩu</label>
+        <input type="password" class="form-control" [(ngModel)]="registerData.password" name="password" required>
+      </div>
+
+      <div *ngIf="errorMessage" class="alert alert-danger py-2">{{ errorMessage }}</div>
+      <div *ngIf="successMessage" class="alert alert-success py-2">{{ successMessage }}</div>
+
+      <button type="submit" class="btn btn-success w-100 py-2 mt-2">Đăng ký</button>
+
+      <div class="text-center mt-3">
+        <small>Đã có tài khoản? <a routerLink="/login">Đăng nhập ngay</a></small>
+      </div>
+    </form>
+  </div>
+</div>
