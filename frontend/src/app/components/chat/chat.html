@@ -1,0 +1,575 @@
+<div class="chat-app-container d-flex vh-100 overflow-hidden bg-white">
+
+  <!-- ======================================================== -->
+  <!-- CỘT 1: THANH ĐIỀU HƯỚNG TRÁI (RỘNG 65px)                  -->
+  <!-- ======================================================== -->
+  <aside class="nav-sidebar d-flex flex-column align-items-center justify-content-between py-3">
+    <!-- Top: User Avatar (Bấm vào để mở Modal Hồ sơ cá nhân) -->
+    <div class="d-flex flex-column align-items-center gap-3 w-100">
+      <div 
+        class="user-avatar-wrapper position-relative cursor-pointer" 
+        (click)="openProfileModal()" 
+        title="Xem và chỉnh sửa hồ sơ cá nhân">
+        <img [src]="currentUser.avatar" alt="My Avatar" class="rounded-circle border border-2 border-white user-avatar shadow-sm">
+        <span class="position-absolute bottom-0 end-0 bg-success border border-white rounded-circle online-badge"></span>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="nav flex-column align-items-center gap-2 w-100 mt-2">
+        <!-- Tab Tin nhắn -->
+        <button 
+          type="button" 
+          class="btn nav-icon-btn position-relative" 
+          [class.active]="activeTab === 'messages'"
+          (click)="activeTab = 'messages'"
+          title="Tin nhắn">
+          <i class="bi bi-chat-dots-fill fs-5"></i>
+          <span *ngIf="conversations.length > 0" class="position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-light rounded-circle">
+            <span class="visually-hidden">Tin nhắn mới</span>
+          </span>
+        </button>
+
+        <!-- Tab Danh bạ -->
+        <button 
+          type="button" 
+          class="btn nav-icon-btn" 
+          [class.active]="activeTab === 'contacts'"
+          (click)="activeTab = 'contacts'"
+          title="Danh bạ">
+          <i class="bi bi-person-lines-fill fs-5"></i>
+        </button>
+
+        <!-- Nút Hồ sơ cá nhân phụ -->
+        <button 
+          type="button" 
+          class="btn nav-icon-btn"
+          (click)="openProfileModal()"
+          title="Hồ sơ cá nhân">
+          <i class="bi bi-person-circle fs-5"></i>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Bottom: Nút Đăng xuất -->
+    <div class="d-flex flex-column align-items-center w-100">
+      <button 
+        type="button" 
+        class="btn nav-icon-btn logout-btn" 
+        (click)="onLogout()" 
+        title="Đăng xuất khỏi hệ thống">
+        <i class="bi bi-box-arrow-right fs-5"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ======================================================== -->
+  <!-- CỘT 2: DANH SÁCH HỘI THOẠI / DANH BẠ (RỘNG 320px)         -->
+  <!-- ======================================================== -->
+  <section class="chat-list-panel d-flex flex-column">
+    <!-- Header panel -->
+    <div class="p-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+          {{ activeTab === 'messages' ? 'Đoạn chat' : 'Danh bạ' }}
+        </h5>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-light rounded-circle icon-action-btn" title="Soạn tin nhắn mới">
+            <i class="bi bi-pencil-square text-primary"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Ô tìm kiếm -->
+      <div class="input-group search-input-group">
+        <span class="input-group-text bg-light border-0 ps-3">
+          <i class="bi bi-search text-muted"></i>
+        </span>
+        <input 
+          type="text" 
+          class="form-control bg-light border-0 py-2 pe-3 search-input" 
+          [placeholder]="activeTab === 'messages' ? 'Tìm kiếm bạn bè, tin nhắn...' : 'Tìm kiếm theo tên, sđt...'"
+          [(ngModel)]="searchTerm">
+        <button *ngIf="searchTerm" class="btn btn-light border-0 text-muted" type="button" (click)="searchTerm = ''">
+          <i class="bi bi-x-circle-fill"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB: DANH SÁCH ĐOẠN CHAT -->
+    <div *ngIf="activeTab === 'messages'" class="flex-grow-1 overflow-y-auto px-2 py-2">
+      <div *ngFor="let chat of filteredConversations" 
+        class="conversation-item d-flex align-items-center p-2 rounded-3 mb-1 cursor-pointer"
+        [class.active]="activeChat?.id === chat.id"
+        (click)="selectChat(chat)">
+        
+        <!-- Avatar + Online Indicator -->
+        <div class="position-relative me-3 flex-shrink-0">
+          <img [src]="chat.avatar" [alt]="chat.name" class="rounded-circle chat-avatar shadow-2xs">
+          <span 
+            *ngIf="chat.online" 
+            class="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle online-status-dot">
+          </span>
+        </div>
+
+        <!-- Info (Name + Last Message) -->
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="mb-0 text-truncate fw-semibold chat-name" [class.text-primary]="activeChat?.id === chat.id">
+              {{ chat.name }}
+            </h6>
+            <span class="small text-muted chat-time flex-shrink-0 ms-2">
+              {{ getLastMessage(chat)?.time || '' }}
+            </span>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <p class="mb-0 small text-truncate last-message" [class.fw-bold]="chat.unreadCount > 0" [class.text-dark]="chat.unreadCount > 0" [class.text-muted]="chat.unreadCount === 0">
+              <span *ngIf="getLastMessage(chat)?.sender === 'me'" class="text-muted fw-normal">Bạn: </span>
+              {{ getLastMessage(chat)?.text || 'Chưa có tin nhắn' }}
+            </p>
+            <span *ngIf="chat.unreadCount > 0" class="badge rounded-pill bg-danger ms-2 unread-badge">
+              {{ chat.unreadCount }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DANH BẠ -->
+    <div *ngIf="activeTab === 'contacts'" class="flex-grow-1 overflow-y-auto px-2 py-2">
+      <div *ngFor="let contact of filteredContacts" 
+           class="conversation-item d-flex align-items-center p-2 rounded-3 mb-1 cursor-pointer"
+           (click)="selectContact(contact)">
+        <div class="position-relative me-3 flex-shrink-0">
+          <img [src]="contact.avatar" [alt]="contact.name" class="rounded-circle chat-avatar">
+          <span *ngIf="contact.online" class="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle online-status-dot"></span>
+        </div>
+        <div class="flex-grow-1 min-w-0">
+          <h6 class="mb-0 fw-semibold text-truncate">{{ contact.name }}</h6>
+          <small class="text-muted text-truncate d-block">{{ contact.department }} • {{ contact.phone }}</small>
+        </div>
+        <button class="btn btn-sm btn-outline-primary rounded-pill px-3" (click)="selectContact(contact); $event.stopPropagation()">
+          <i class="bi bi-chat-fill me-1"></i>Nhắn tin
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- CỘT 3: KHUNG CHAT CHÍNH (CHIẾM DIỆN TÍCH CÒN LẠI)          -->
+  <!-- ======================================================== -->
+  <main class="chat-main-area d-flex flex-column flex-grow-1 bg-light">
+
+    <!-- ĐÃ CHỌN MỘT ĐOẠN CHAT -->
+    <ng-container *ngIf="activeChat; else noChatSelected">
+      
+      <!-- 1. Header Khung Chat -->
+      <header class="chat-header bg-white border-bottom px-3 py-2 d-flex align-items-center justify-content-between shadow-2xs">
+        <div class="d-flex align-items-center cursor-pointer" (click)="showFriendDetails = true" title="Xem chi tiết bạn bè">
+          <div class="position-relative me-3">
+            <img [src]="activeChat.avatar" [alt]="activeChat.name" class="rounded-circle chat-header-avatar">
+            <span *ngIf="activeChat.online" class="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle online-status-dot"></span>
+          </div>
+          <div>
+            <h6 class="mb-0 fw-bold text-dark">{{ activeChat.name }}</h6>
+            <div class="d-flex align-items-center gap-1">
+              <span *ngIf="activeChat.online" class="badge-dot-pulsing"></span>
+              <small [class.text-success]="activeChat.online" [class.text-muted]="!activeChat.online" class="fw-medium">
+                {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
+              </small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action icons trên Header (Nút 'i' để bật/tắt Cột 4) -->
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-light rounded-circle icon-action-btn" title="Bắt đầu gọi thoại">
+            <i class="bi bi-telephone-fill text-primary"></i>
+          </button>
+          <button class="btn btn-light rounded-circle icon-action-btn" title="Bắt đầu gọi video">
+            <i class="bi bi-camera-video-fill text-primary"></i>
+          </button>
+          <button class="btn btn-light rounded-circle icon-action-btn" title="Tìm kiếm trong cuộc trò chuyện">
+            <i class="bi bi-search text-secondary"></i>
+          </button>
+          <!-- Nút bật / tắt Cột 4 thông tin bạn bè -->
+          <button 
+            class="btn btn-light rounded-circle icon-action-btn info-toggle-btn" 
+            [class.active-btn]="showFriendDetails"
+            (click)="toggleFriendDetails()" 
+            title="Bật / Tắt thông tin bạn bè (Cột 4)">
+            <i class="bi bi-info-circle-fill" [class.text-primary]="showFriendDetails" [class.text-secondary]="!showFriendDetails"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. Body Khung Chat (Tin nhắn) -->
+      <section #chatScrollContainer class="chat-messages-body flex-grow-1 overflow-y-auto p-4 d-flex flex-column gap-3">
+        <!-- Date divider -->
+        <div class="d-flex justify-content-center my-2">
+          <span class="badge bg-white text-muted fw-normal px-3 py-1 shadow-2xs rounded-pill border">
+            Hôm nay
+          </span>
+        </div>
+
+        <!-- Danh sách tin nhắn -->
+        <div *ngFor="let message of activeChat.messages" class="message-wrapper d-flex"
+             [class.justify-content-end]="message.sender === 'me'"
+             [class.justify-content-start]="message.sender === 'other'">
+          
+          <!-- Avatar đối phương nếu là sender === 'other' -->
+          <div *ngIf="message.sender === 'other'" class="me-2 align-self-end">
+            <img [src]="activeChat.avatar" alt="Avatar" class="rounded-circle message-author-avatar shadow-2xs">
+          </div>
+
+          <!-- Bong bóng tin nhắn -->
+          <div class="message-bubble-container d-flex flex-column"
+               [class.align-items-end]="message.sender === 'me'"
+               [class.align-items-start]="message.sender === 'other'">
+            
+            <div class="message-bubble px-3 py-2 rounded-4"
+                 [class.outgoing]="message.sender === 'me'"
+                 [class.incoming]="message.sender === 'other'">
+              <span class="message-text">{{ message.text }}</span>
+            </div>
+
+            <!-- Thời gian & trạng thái đã gửi -->
+            <div class="message-meta d-flex align-items-center gap-1 mt-1 px-1">
+              <small class="text-muted message-time">{{ message.time }}</small>
+              <i *ngIf="message.sender === 'me'" class="bi bi-check-all text-primary small" title="Đã xem"></i>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Footer Khung Chat (Nhập tin nhắn & Gửi) -->
+      <footer class="chat-footer bg-white border-top p-3 d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-1">
+          <button class="btn btn-light rounded-circle footer-action-btn" title="Gửi ảnh">
+            <i class="bi bi-image text-primary fs-5"></i>
+          </button>
+          <button class="btn btn-light rounded-circle footer-action-btn" title="Đính kèm tệp">
+            <i class="bi bi-paperclip text-primary fs-5"></i>
+          </button>
+          <button class="btn btn-light rounded-circle footer-action-btn" title="Biểu cảm cảm xúc">
+            <i class="bi bi-emoji-smile text-warning fs-5"></i>
+          </button>
+        </div>
+
+        <!-- Input field -->
+        <div class="flex-grow-1 position-relative">
+          <input 
+            type="text" 
+            class="form-control rounded-pill bg-light border-0 py-2 px-3 chat-input" 
+            placeholder="Nhập tin nhắn (Enter để gửi)..." 
+            [(ngModel)]="newMessageText"
+            (keydown)="onKeyDown($event)">
+        </div>
+
+        <!-- Nút Gửi -->
+        <button 
+          type="button" 
+          class="btn btn-primary rounded-circle send-btn d-flex align-items-center justify-content-center shadow-sm"
+          [disabled]="!newMessageText.trim()"
+          (click)="sendMessage()"
+          title="Gửi tin nhắn (Enter)">
+          <i class="bi bi-send-fill fs-5"></i>
+        </button>
+      </footer>
+    </ng-container>
+
+    <!-- TRƯỜNG HỢP CHƯA CHỌN ĐOẠN CHAT NÀO -->
+    <ng-template #noChatSelected>
+      <div class="d-flex flex-column align-items-center justify-content-center flex-grow-1 text-center p-4">
+        <div class="empty-chat-icon-wrapper mb-3 bg-white p-4 rounded-circle shadow-sm">
+          <i class="bi bi-chat-square-dots text-primary fs-1"></i>
+        </div>
+        <h4 class="fw-bold text-dark">Chào mừng bạn đến với Chat BLN</h4>
+        <p class="text-muted max-w-400">
+          Hãy chọn một người bạn từ danh sách bên trái để bắt đầu cuộc trò chuyện.
+        </p>
+      </div>
+    </ng-template>
+
+  </main>
+
+  <!-- ======================================================== -->
+  <!-- CỘT 4: BẢNG THÔNG TIN BẠN BÈ (RỘNG 300px)                  -->
+  <!-- ======================================================== -->
+  <aside *ngIf="showFriendDetails && activeChat" class="friend-details-panel d-flex flex-column bg-white border-start">
+    <!-- Header Cột 4 -->
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+      <h6 class="fw-bold mb-0 text-dark">Thông tin hội thoại</h6>
+      <button class="btn btn-sm btn-light rounded-circle icon-action-btn" (click)="toggleFriendDetails()" title="Đóng bảng">
+        <i class="bi bi-x-lg text-secondary"></i>
+      </button>
+    </div>
+
+    <!-- Nội dung chi tiết cuộn được -->
+    <div class="flex-grow-1 overflow-y-auto p-3">
+      <!-- Ảnh đại diện lớn & Tên -->
+      <div class="text-center pb-3 border-bottom mb-3">
+        <div class="position-relative d-inline-block mb-2">
+          <img [src]="activeChat.avatar" [alt]="activeChat.name" class="rounded-circle friend-profile-avatar shadow-sm border border-2 border-light">
+          <span *ngIf="activeChat.online" class="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle online-status-dot-lg"></span>
+        </div>
+        <h6 class="fw-bold mb-1 text-dark">{{ activeChat.name }}</h6>
+        <span class="badge" [class.bg-success-subtle]="activeChat.online" [class.text-success]="activeChat.online" [class.bg-secondary-subtle]="!activeChat.online" [class.text-secondary]="!activeChat.online">
+          {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
+        </span>
+
+        <!-- Quick actions -->
+        <div class="d-flex justify-content-center gap-3 mt-3">
+          <button class="btn btn-light rounded-circle quick-action-btn" title="Tắt thông báo">
+            <i class="bi bi-bell-slash text-secondary"></i>
+          </button>
+          <button class="btn btn-light rounded-circle quick-action-btn" title="Ghim trò chuyện">
+            <i class="bi bi-pin-angle text-secondary"></i>
+          </button>
+          <button class="btn btn-light rounded-circle quick-action-btn" title="Tạo nhóm với người này">
+            <i class="bi bi-people text-secondary"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Phần Thông tin cá nhân -->
+      <div class="mb-4">
+        <h6 class="text-uppercase text-muted fw-bold small mb-3">Thông tin cá nhân</h6>
+        <div class="info-list d-flex flex-column gap-2">
+          <!-- Giới tính -->
+          <div class="d-flex align-items-center justify-content-between p-2 rounded-2 bg-light">
+            <span class="small text-muted"><i class="bi bi-gender-ambiguous me-2 text-primary"></i>Giới tính</span>
+            <span class="small fw-semibold text-dark">{{ activeChat.gender }}</span>
+          </div>
+
+          <!-- Ngày sinh -->
+          <div class="d-flex align-items-center justify-content-between p-2 rounded-2 bg-light">
+            <span class="small text-muted"><i class="bi bi-calendar-event me-2 text-primary"></i>Ngày sinh</span>
+            <span class="small fw-semibold text-dark">{{ activeChat.dob }}</span>
+          </div>
+
+          <!-- Điện thoại -->
+          <div class="d-flex align-items-center justify-content-between p-2 rounded-2 bg-light">
+            <span class="small text-muted"><i class="bi bi-telephone me-2 text-primary"></i>Điện thoại</span>
+            <span class="small fw-semibold text-dark">{{ activeChat.phone }}</span>
+          </div>
+
+          <!-- Email -->
+          <div class="d-flex align-items-center justify-content-between p-2 rounded-2 bg-light">
+            <span class="small text-muted"><i class="bi bi-envelope me-2 text-primary"></i>Email</span>
+            <span class="small fw-semibold text-dark text-truncate ms-2 max-w-160">{{ activeChat.email }}</span>
+          </div>
+
+          <!-- Tiểu sử (Bio) -->
+          <div class="p-2 rounded-2 bg-light">
+            <div class="small text-muted mb-1"><i class="bi bi-chat-quote me-2 text-primary"></i>Tiểu sử</div>
+            <p class="small text-dark mb-0 fst-italic">{{ activeChat.bio }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phần Ảnh / Video đã chia sẻ -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <h6 class="text-uppercase text-muted fw-bold small mb-0">Ảnh / Video đã gửi ({{ activeChat.sharedImages.length }})</h6>
+          <span class="small text-primary cursor-pointer fw-semibold">Xem tất cả</span>
+        </div>
+        <div class="row g-2">
+          <div *ngFor="let img of activeChat.sharedImages" class="col-6">
+            <img [src]="img" alt="Shared Media" class="img-fluid rounded-2 shared-thumb shadow-2xs">
+          </div>
+        </div>
+      </div>
+
+      <!-- Phần Tệp tin đã gửi -->
+      <div class="mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <h6 class="text-uppercase text-muted fw-bold small mb-0">Tệp tin chia sẻ ({{ activeChat.sharedFiles.length }})</h6>
+          <span class="small text-primary cursor-pointer fw-semibold">Xem tất cả</span>
+        </div>
+        <div class="d-flex flex-column gap-2">
+          <div *ngFor="let file of activeChat.sharedFiles" class="d-flex align-items-center p-2 rounded-2 bg-light file-item">
+            <div class="file-icon-box bg-white text-primary rounded-2 me-2 shadow-2xs">
+              <i class="bi bi-file-earmark-text-fill"></i>
+            </div>
+            <div class="flex-grow-1 min-w-0">
+              <div class="small fw-semibold text-dark text-truncate">{{ file.name }}</div>
+              <small class="text-muted">{{ file.size }} • {{ file.date }}</small>
+            </div>
+            <button class="btn btn-sm btn-link text-secondary p-0 ms-1" title="Tải xuống">
+              <i class="bi bi-download"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tùy chọn bảo mật / Chặn -->
+      <div class="border-top pt-3">
+        <button class="btn btn-sm btn-outline-danger w-100 mb-2 d-flex align-items-center justify-content-center gap-2">
+          <i class="bi bi-trash"></i>Xóa lịch sử trò chuyện
+        </button>
+        <button class="btn btn-sm btn-light text-danger w-100 d-flex align-items-center justify-content-center gap-2">
+          <i class="bi bi-slash-circle"></i>Chặn người này
+        </button>
+      </div>
+
+    </div>
+  </aside>
+
+</div>
+
+<!-- ======================================================== -->
+<!-- MODAL: HỒ SƠ CÁ NHÂN & CHỈNH SỬA (MY PROFILE)             -->
+<!-- ======================================================== -->
+<div *ngIf="showProfileModal" class="modal-backdrop fade show"></div>
+<div *ngIf="showProfileModal" class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered modal-md" role="document">
+    <div class="modal-content rounded-4 shadow-lg border-0">
+      
+      <!-- Modal Header -->
+      <div class="modal-header bg-primary text-white rounded-top-4 py-3">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-person-badge-fill me-2"></i>
+          {{ isEditingProfile ? 'Chỉnh sửa hồ sơ cá nhân' : 'Thông tin tài khoản của tôi' }}
+        </h5>
+        <button type="button" class="btn-close btn-close-white" (click)="closeProfileModal()" aria-label="Close"></button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body p-4">
+        
+        <!-- Thông báo lưu thành công -->
+        <div *ngIf="profileSaveSuccess" class="alert alert-success d-flex align-items-center alert-dismissible fade show" role="alert">
+          <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+          <div>Cập nhật thông tin hồ sơ cá nhân thành công!</div>
+        </div>
+
+        <!-- 1. CHẾ ĐỘ XEM HỒ SƠ (VIEW MODE) -->
+        <div *ngIf="!isEditingProfile" class="view-profile-section text-center">
+          <div class="position-relative d-inline-block mb-3">
+            <img [src]="currentUser.avatar" [alt]="currentUser.displayName" class="rounded-circle profile-modal-avatar shadow border border-3 border-primary">
+            <span class="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle online-status-dot-lg"></span>
+          </div>
+
+          <h4 class="fw-bold mb-1 text-dark">{{ currentUser.displayName }}</h4>
+          <p class="text-muted small mb-2">&#64;{{ currentUser.username }}</p>
+
+          <!-- Bio -->
+          <div class="p-3 bg-light rounded-3 text-start mb-4">
+            <small class="text-muted text-uppercase fw-bold d-block mb-1">Giới thiệu bản thân</small>
+            <p class="mb-0 text-dark fst-italic">{{ currentUser.bio }}</p>
+          </div>
+
+          <!-- Chi tiết thông tin -->
+          <div class="info-grid text-start d-flex flex-column gap-2 mb-4">
+            <div class="d-flex align-items-center justify-content-between p-2 rounded-2 border">
+              <span class="small text-muted"><i class="bi bi-envelope-fill me-2 text-primary"></i>Email</span>
+              <span class="small fw-semibold text-dark">{{ currentUser.email }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between p-2 rounded-2 border">
+              <span class="small text-muted"><i class="bi bi-telephone-fill me-2 text-primary"></i>Số điện thoại</span>
+              <span class="small fw-semibold text-dark">{{ currentUser.phone }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between p-2 rounded-2 border">
+              <span class="small text-muted"><i class="bi bi-gender-ambiguous me-2 text-primary"></i>Giới tính</span>
+              <span class="small fw-semibold text-dark">{{ currentUser.gender }}</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between p-2 rounded-2 border">
+              <span class="small text-muted"><i class="bi bi-calendar-check-fill me-2 text-primary"></i>Ngày sinh</span>
+              <span class="small fw-semibold text-dark">{{ currentUser.dob }}</span>
+            </div>
+          </div>
+
+          <!-- Nút bấm chuyển sang chỉnh sửa -->
+          <button class="btn btn-primary w-100 py-2 rounded-pill fw-semibold shadow-sm" (click)="startEditProfile()">
+            <i class="bi bi-pencil-square me-2"></i>Chỉnh sửa thông tin
+          </button>
+        </div>
+
+        <!-- 2. CHẾ ĐỘ CHỈNH SỬA HỒ SƠ (EDIT MODE) -->
+        <div *ngIf="isEditingProfile" class="edit-profile-section">
+          
+          <!-- Avatar Preview & Preset Selection -->
+          <div class="d-flex flex-column align-items-center mb-3">
+            <img [src]="editFormData.avatar" alt="Avatar Preview" class="rounded-circle profile-modal-avatar shadow border border-3 border-primary mb-2">
+            <small class="text-muted mb-2">Chọn ảnh đại diện mẫu bên dưới hoặc tải ảnh mới:</small>
+            
+            <!-- Preset Avatars -->
+            <div class="d-flex gap-2 mb-2">
+              <img 
+                *ngFor="let avt of presetAvatars" 
+                [src]="avt" 
+                (click)="selectPresetAvatar(avt)"
+                class="rounded-circle preset-avatar-thumb cursor-pointer"
+                [class.active-preset]="editFormData.avatar === avt"
+                title="Chọn mẫu này">
+            </div>
+
+            <!-- Upload Custom File -->
+            <label class="btn btn-sm btn-outline-primary rounded-pill px-3 cursor-pointer">
+              <i class="bi bi-upload me-1"></i>Tải ảnh từ máy tính
+              <input type="file" (change)="onAvatarFileChange($event)" accept="image/*" class="d-none">
+            </label>
+          </div>
+
+          <!-- Form Fields -->
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-dark">Tên hiển thị <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" [(ngModel)]="editFormData.displayName" placeholder="Nhập tên hiển thị">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-dark">Tiểu sử / Giới thiệu</label>
+            <textarea class="form-control" rows="2" [(ngModel)]="editFormData.bio" placeholder="Viết vài dòng giới thiệu về bạn..."></textarea>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Số điện thoại</label>
+              <input type="text" class="form-control" [(ngModel)]="editFormData.phone" placeholder="09xx xxx xxx">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Giới tính</label>
+              <select class="form-select" [(ngModel)]="editFormData.gender">
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-4">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Ngày sinh</label>
+              <input type="date" class="form-control" [(ngModel)]="editFormData.dob">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Email</label>
+              <input type="email" class="form-control" [(ngModel)]="editFormData.email" placeholder="email@domain.com">
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="d-flex gap-2">
+            <button class="btn btn-secondary flex-grow-1 py-2 rounded-pill" (click)="cancelEditProfile()">
+              Hủy
+            </button>
+            <button class="btn btn-primary flex-grow-1 py-2 rounded-pill fw-semibold shadow-sm" (click)="saveProfile()">
+              <i class="bi bi-check-lg me-1"></i>Lưu thay đổi
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer bg-light py-2 px-3 border-top-0 rounded-bottom-4">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-4" (click)="closeProfileModal()">
+          Đóng
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

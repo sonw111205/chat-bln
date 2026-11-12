@@ -1,0 +1,401 @@
+/* Container chính toàn màn hình */
+.chat-app-container {
+  height: 100vh;
+  width: 100vw;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ======================================================== */
+/* CỘT 1: SIDEBAR ĐIỀU HƯỚNG (65px)                          */
+/* ======================================================== */
+.nav-sidebar {
+  width: 65px;
+  min-width: 65px;
+  max-width: 65px;
+  height: 100%;
+  background-color: #0068ff; /* Gam màu chuẩn Zalo/Messenger Web */
+  color: #ffffff;
+  z-index: 10;
+}
+
+.user-avatar-wrapper {
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.user-avatar-wrapper:hover {
+  transform: scale(1.08);
+}
+
+.user-avatar {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+}
+
+.online-badge {
+  width: 11px;
+  height: 11px;
+  border-width: 2px !important;
+}
+
+.nav-icon-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.nav-icon-btn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.nav-icon-btn.active {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.logout-btn:hover {
+  background-color: #dc3545 !important;
+  color: #ffffff !important;
+}
+
+/* ======================================================== */
+/* CỘT 2: DANH SÁCH ĐOẠN CHAT (320px)                        */
+/* ======================================================== */
+.chat-list-panel {
+  width: 320px;
+  min-width: 320px;
+  max-width: 340px;
+  height: 100%;
+  background-color: #ffffff;
+  border-right: 1px solid #e2e8f0;
+}
+
+.search-input-group {
+  border-radius: 20px;
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+
+.search-input {
+  box-shadow: none !important;
+  font-size: 0.9rem;
+}
+
+.search-input::placeholder {
+  color: #94a3b8;
+}
+
+.icon-action-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background-color: #f1f5f9;
+  transition: all 0.2s ease;
+}
+
+.icon-action-btn:hover {
+  background-color: #e2e8f0;
+}
+
+.icon-action-btn.active-btn {
+  background-color: #e0ecfe !important;
+}
+
+.conversation-item {
+  transition: background-color 0.15s ease;
+  user-select: none;
+}
+
+.conversation-item:hover {
+  background-color: #f1f5f9;
+}
+
+.conversation-item.active {
+  background-color: #e8f0fe;
+}
+
+.chat-avatar {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+
+.online-status-dot {
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.chat-name {
+  font-size: 0.95rem;
+}
+
+.chat-time {
+  font-size: 0.75rem;
+}
+
+.last-message {
+  font-size: 0.83rem;
+  max-width: 180px;
+}
+
+.unread-badge {
+  font-size: 0.7rem;
+  padding: 0.3em 0.6em;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* ======================================================== */
+/* CỘT 3: KHUNG CHAT CHÍNH                                   */
+/* ======================================================== */
+.chat-main-area {
+  height: 100%;
+  min-width: 0;
+  background-color: #f0f2f5;
+}
+
+.chat-header {
+  height: 65px;
+  min-height: 65px;
+  border-color: #e2e8f0 !important;
+}
+
+.chat-header-avatar {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+}
+
+.badge-dot-pulsing {
+  width: 8px;
+  height: 8px;
+  background-color: #198754;
+  border-radius: 50%;
+  display: inline-block;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+/* Body tin nhắn */
+.chat-messages-body {
+  background-color: #f0f2f5;
+}
+
+.message-author-avatar {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+}
+
+.message-bubble {
+  max-width: 580px;
+  word-wrap: break-word;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.message-bubble.incoming {
+  background-color: #ffffff;
+  color: #1e293b;
+  border-bottom-left-radius: 4px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.message-bubble.outgoing {
+  background-color: #0068ff;
+  color: #ffffff;
+  border-bottom-right-radius: 4px !important;
+  box-shadow: 0 2px 4px rgba(0, 104, 255, 0.2);
+}
+
+.message-time {
+  font-size: 0.72rem;
+}
+
+/* Footer nhập tin nhắn */
+.chat-footer {
+  min-height: 65px;
+  border-color: #e2e8f0 !important;
+}
+
+.footer-action-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+.footer-action-btn:hover {
+  background-color: #f1f5f9;
+}
+
+.chat-input {
+  box-shadow: none !important;
+  font-size: 0.95rem;
+}
+
+.chat-input:focus {
+  background-color: #ffffff !important;
+  border: 1px solid #0068ff !important;
+}
+
+.send-btn {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  background-color: #0068ff;
+  border-color: #0068ff;
+  transition: all 0.2s ease;
+}
+
+.send-btn:hover:not(:disabled) {
+  background-color: #0056d6;
+  border-color: #0056d6;
+  transform: scale(1.04);
+}
+
+.send-btn:disabled {
+  background-color: #94a3b8;
+  border-color: #94a3b8;
+  opacity: 0.6;
+}
+
+/* ======================================================== */
+/* CỘT 4: BẢNG THÔNG TIN BẠN BÈ (300px)                      */
+/* ======================================================== */
+.friend-details-panel {
+  width: 300px;
+  min-width: 300px;
+  max-width: 320px;
+  height: 100%;
+  border-color: #e2e8f0 !important;
+  z-index: 5;
+  transition: all 0.2s ease-in-out;
+}
+
+.friend-profile-avatar {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+}
+
+.online-status-dot-lg {
+  width: 16px;
+  height: 16px;
+}
+
+.quick-action-btn {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background-color: #f1f5f9;
+  transition: all 0.2s ease;
+}
+
+.quick-action-btn:hover {
+  background-color: #e2e8f0;
+  transform: translateY(-2px);
+}
+
+.shared-thumb {
+  height: 75px;
+  width: 100%;
+  object-fit: cover;
+  transition: transform 0.2s ease;
+}
+
+.shared-thumb:hover {
+  transform: scale(1.05);
+}
+
+.file-item {
+  transition: background-color 0.15s ease;
+}
+
+.file-item:hover {
+  background-color: #e2e8f0 !important;
+}
+
+.file-icon-box {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.max-w-160 {
+  max-width: 160px;
+}
+
+/* ======================================================== */
+/* MODAL: HỒ SƠ CÁ NHÂN (MY PROFILE)                         */
+/* ======================================================== */
+.profile-modal-avatar {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+}
+
+.preset-avatar-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.preset-avatar-thumb:hover {
+  transform: scale(1.1);
+}
+
+.preset-avatar-thumb.active-preset {
+  border-color: #0068ff;
+  box-shadow: 0 0 0 2px rgba(0, 104, 255, 0.3);
+}
+
+/* Empty chat placeholder */
+.empty-chat-icon-wrapper {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.max-w-400 {
+  max-width: 400px;
+}
+
+.shadow-2xs {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}

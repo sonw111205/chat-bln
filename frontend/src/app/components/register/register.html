@@ -1,31 +1,142 @@
-<div class="container d-flex justify-content-center align-items-center vh-100">
-  <div class="card p-4 shadow-lg" style="width: 400px; border-radius: 12px;">
-    <h3 class="text-center mb-4 text-success font-weight-bold">ĐĂNG KÝ TÀI KHOẢN</h3>
+<div class="container d-flex justify-content-center align-items-center min-vh-100 py-4">
+  <div class="card p-4 shadow-lg register-card" style="max-width: 480px; width: 100%; border-radius: 16px;">
     
+    <div class="text-center mb-3">
+      <div class="d-inline-flex p-3 rounded-circle bg-success-subtle text-success mb-2 shadow-sm">
+        <i class="bi bi-person-plus-fill fs-3"></i>
+      </div>
+      <h3 class="fw-bold mb-1 text-success">ĐĂNG KÝ TÀI KHOẢN</h3>
+      <p class="text-muted small">Tạo tài khoản Chat BLN để kết nối với bạn bè</p>
+    </div>
+
+    <!-- Thông báo lỗi -->
+    <div *ngIf="errorMessage" class="alert alert-danger py-2 d-flex align-items-center mb-3" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i>
+      <div class="small">{{ errorMessage }}</div>
+    </div>
+
+    <!-- Thông báo thành công -->
+    <div *ngIf="successMessage" class="alert alert-success py-2 d-flex align-items-center mb-3" role="alert">
+      <i class="bi bi-check-circle-fill me-2 fs-6"></i>
+      <div class="small">{{ successMessage }}</div>
+    </div>
+
     <form (ngSubmit)="onRegister()">
-      <!-- Thêm lại ô nhập Tên tài khoản -->
-      <div class="mb-3">
-        <label class="form-label">Tên tài khoản</label>
-        <input type="text" class="form-control" [(ngModel)]="registerData.username" name="username" required>
+      <!-- Họ và Tên (2 cột) -->
+      <div class="row g-2 mb-3">
+        <div class="col-7">
+          <label class="form-label small fw-semibold text-dark">Họ <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-person text-muted"></i></span>
+            <input 
+              type="text" 
+              class="form-control border-start-0 ps-0" 
+              [(ngModel)]="registerData.lastName" 
+              name="lastName" 
+              placeholder="Nguyễn Văn"
+              required>
+          </div>
+        </div>
+        <div class="col-5">
+          <label class="form-label small fw-semibold text-dark">Tên <span class="text-danger">*</span></label>
+          <input 
+            type="text" 
+            class="form-control" 
+            [(ngModel)]="registerData.firstName" 
+            name="firstName" 
+            placeholder="An"
+            required>
+        </div>
       </div>
 
+      <!-- Tên tài khoản -->
       <div class="mb-3">
-        <label class="form-label">Email</label>
-        <input type="email" class="form-control" [(ngModel)]="registerData.email" name="email" required>
+        <label class="form-label small fw-semibold text-dark">Tên tài khoản (Username) <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-at text-muted"></i></span>
+          <input 
+            type="text" 
+            class="form-control border-start-0 ps-0" 
+            [(ngModel)]="registerData.username" 
+            name="username" 
+            placeholder="username123"
+            required>
+        </div>
       </div>
 
+      <!-- Email -->
       <div class="mb-3">
-        <label class="form-label">Mật khẩu</label>
-        <input type="password" class="form-control" [(ngModel)]="registerData.password" name="password" required>
+        <label class="form-label small fw-semibold text-dark">Email <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+          <input 
+            type="email" 
+            class="form-control border-start-0 ps-0" 
+            [(ngModel)]="registerData.email" 
+            name="email" 
+            placeholder="email@example.com"
+            required>
+        </div>
       </div>
 
-      <div *ngIf="errorMessage" class="alert alert-danger py-2">{{ errorMessage }}</div>
-      <div *ngIf="successMessage" class="alert alert-success py-2">{{ successMessage }}</div>
+      <!-- Ngày tháng năm sinh -->
+      <div class="mb-3">
+        <label class="form-label small fw-semibold text-dark">Ngày tháng năm sinh <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-date text-muted"></i></span>
+          <input 
+            type="date" 
+            class="form-control border-start-0 ps-0" 
+            [(ngModel)]="registerData.dob" 
+            name="dob" 
+            required>
+        </div>
+        <small class="text-muted" style="font-size: 0.75rem;">Định dạng: Ngày / Tháng / Năm</small>
+      </div>
 
-      <button type="submit" class="btn btn-success w-100 py-2 mt-2">Đăng ký</button>
+      <!-- Mật khẩu -->
+      <div class="mb-3">
+        <label class="form-label small fw-semibold text-dark">Mật khẩu <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
+          <input 
+            type="password" 
+            class="form-control border-start-0 ps-0" 
+            [(ngModel)]="registerData.password" 
+            name="password" 
+            placeholder="Tối thiểu 6 ký tự"
+            required>
+        </div>
+      </div>
 
+      <!-- Xác nhận mật khẩu -->
+      <div class="mb-4">
+        <label class="form-label small fw-semibold text-dark">Xác nhận mật khẩu <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-shield-check text-muted"></i></span>
+          <input 
+            type="password" 
+            class="form-control border-start-0 ps-0" 
+            [(ngModel)]="registerData.confirmPassword" 
+            name="confirmPassword" 
+            placeholder="Nhập lại mật khẩu"
+            required>
+        </div>
+      </div>
+
+      <!-- Nút Đăng ký -->
+      <button 
+        type="submit" 
+        class="btn btn-success w-100 py-2 fw-semibold shadow-sm rounded-3 d-flex align-items-center justify-content-center"
+        [disabled]="isSubmitting">
+        <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+        <span *ngIf="!isSubmitting">Đăng ký tài khoản</span>
+        <span *ngIf="isSubmitting">Đang xử lý đăng ký...</span>
+      </button>
+
+      <!-- Quay lại đăng nhập -->
       <div class="text-center mt-3">
-        <small>Đã có tài khoản? <a routerLink="/login">Đăng nhập ngay</a></small>
+        <small class="text-muted">Đã có tài khoản Chat BLN? <a routerLink="/login" class="fw-semibold text-success text-decoration-none">Đăng nhập ngay</a></small>
       </div>
     </form>
   </div>
