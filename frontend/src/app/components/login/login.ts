@@ -28,7 +28,6 @@ export class LoginComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    // Kiểm tra các thông báo chuyển tiếp qua queryParams
     this.route.queryParams.subscribe(params => {
       if (params['registered'] === 'success') {
         this.successMessage = 'Đăng ký tài khoản thành công! Vui lòng đăng nhập.';
@@ -49,26 +48,26 @@ export class LoginComponent implements OnInit {
     
     const { usernameOrEmail, password } = this.loginData;
 
-    // 1. Validate dữ liệu đầu vào
     if (!usernameOrEmail.trim() || !password) {
-      this.errorMessage = 'Vui lòng điền đầy đủ tên tài khoản/email và mật khẩu!';
+      this.errorMessage = 'Vui lòng điền đầy đủ tên tài khoản và mật khẩu!';
       return;
     }
 
     if (usernameOrEmail.trim().length < 3) {
-      this.errorMessage = 'Tên tài khoản hoặc email không hợp lệ (tối thiểu 3 ký tự)!';
+      this.errorMessage = 'Tên tài khoản không hợp lệ (tối thiểu 3 ký tự)!';
       return;
     }
 
-    // 2. Xác thực tài khoản ngay lập tức (không chờ đợi)
-    const result = this.authService.login(usernameOrEmail, password);
-
-    if (!result.success) {
-      this.errorMessage = result.message || 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
-      return;
-    }
-
-    // 3. Đăng nhập thành công -> chuyển ngay sang /chat
-    this.router.navigate(['/chat']);
+    this.isSubmitting = true;
+    this.authService.login(usernameOrEmail.trim(), password).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.router.navigate(['/chat']);
+      },
+      error: (err) => {
+        this.isSubmitting = false;
+        this.errorMessage = err.error?.message || 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
+      }
+    });
   }
 }

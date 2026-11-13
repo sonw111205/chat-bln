@@ -1,0 +1,160 @@
+package nhom3.chatbln.service;
+
+import nhom3.chatbln.dto.ConversationItemResponse;
+import nhom3.chatbln.dto.ConversationResponse;
+import nhom3.chatbln.entity.*;
+import nhom3.chatbln.repository.*;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class ConversationService {
+
+    private final ConversationRepository conversationRepository;
+    private final ConversationMemberRepository memberRepository;
+    private final UserRepository userRepository;
+    private final FriendshipRepository friendshipRepository;
+
+    public ConversationService(
+            ConversationRepository conversationRepository,
+            ConversationMemberRepository memberRepository,
+            UserRepository userRepository,
+            FriendshipRepository friendshipRepository) {
+
+        this.conversationRepository = conversationRepository;
+        this.memberRepository = memberRepository;
+        this.userRepository = userRepository;
+        this.friendshipRepository = friendshipRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationItemResponse> getUserConversations(String username) {
+        User currentUser = userRepository.findByUsername(username)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản: " + username));
+
+        List<ConversationMember> userMemberships = memberRepository.findByUser_Id(currentUser.getId());
+        List<ConversationItemResponse> result = new ArrayList<>();
+
+        for (ConversationMember cm : userMemberships) {
+            Conversation conv = cm.getConversation();
+            String name = conv.getName();
+            String avatarUrl = null;
+            Boolean isOnline = false;
+            Long targetUserId = null;
+
+            if (conv.getType() == ConversationType.PRIVATE) {
+                List<ConversationMember> allMembers = memberRepository.findByConversation_Id(conv.getId());
+                for (ConversationMember other : allMembers) {
+                    if (!other.getUser().getId().equals(currentUser.getId())) {
+                        User friend = other.getUser();
+                        name = friend.getFullName();
+                        avatarUrl = friend.getAvatarUrl();
+                        isOnline = friend.getIsOnline();
+                        targetUserId = friend.getId();
+                        break;
+                    }
+                }
+            }
+
+            result.add(new ConversationItemResponse(
+                    conv.getId(),
+                    name,
+                    conv.getType().name(),
+                    avatarUrl,
+                    isOnline,
+                    targetUserId,
+                    null,
+                    conv.getCreatedAt()
+            ));
+        }
+
+        return result;
+    }
+
+    @Transactional
+    public ConversationResponse createPrivateConversation(
+            String currentUsername, Long targetUserId) {
+
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy tài khoản hiện tại"));
+
+        User targetUser = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy người dùng cần trò chuyện"));
+
+        if (currentUser.getId().equals(targetUser.getId())) {
+            throw new IllegalArgumentException(
+                    "Bạn không thể tạo cuộc trò chuyện với chính mình");
+        }
+
+        boolean isFriend =
+                friendshipRepository
+                        .existsByRequester_IdAndAddressee_IdAndStatus(
+                                currentUser.getId(),
+                                targetUser.getId(),
+                                FriendshipStatus.ACCEPTED
+                        )
+                        ||
+                        friendshipRepository
+                                .existsByRequester_IdAndAddressee_IdAndStatus(
+                                        targetUser.getId(),
+                                        currentUser.getId(),
+                                        FriendshipStatus.ACCEPTED
+                                );
+
+        if (!isFriend) {
+            throw new IllegalArgumentException(
+                    "Bạn cần kết bạn trước khi bắt đầu trò chuyện");
+        }
+
+        var existingConversation =
+                conversationRepository.findPrivateConversationBetweenUsers(
+                        ConversationType.PRIVATE,
+                        currentUser.getId(),
+                        targetUser.getId()
+                );
+
+        if (existingConversation.isPresent()) {
+            Conversation existing = existingConversation.get();
+            return toResponse(existing);
+        }
+
+        Conversation conversation = new Conversation();
+        conversation.setType(ConversationType.PRIVATE);
+        conversation.setName(null);
+        conversation.setCreatedBy(currentUser);
+
+        conversation = conversationRepository.save(conversation);
+
+        ConversationMember member1 = new ConversationMember();
+        member1.setConversation(conversation);
+        member1.setUser(currentUser);
+        member1.setRole(ConversationMemberRole.MEMBER);
+
+        ConversationMember member2 = new ConversationMember();
+        member2.setConversation(conversation);
+        member2.setUser(targetUser);
+        member2.setRole(ConversationMemberRole.MEMBER);
+
+        memberRepository.save(member1);
+        memberRepository.save(member2);
+
+        return toResponse(conversation);
+    }
+
+    private ConversationResponse toResponse(Conversation conversation) {
+        return new ConversationResponse(
+                conversation.getId(),
+                conversation.getName(),
+                conversation.getType(),
+                conversation.getCreatedBy() != null
+                        ? conversation.getCreatedBy().getId() : null,
+                conversation.getCreatedAt()
+        );
+    }
+}
