@@ -33,5 +33,4 @@ mysql -u root -p < scripts/db.sql
 
 | Thành viên | Vai trò |
 |-----------|---------|
-| TV1 — Sơn | Thiết kế schema gốc (`db.sql`), Auth, WebSocket |
-| TV2 — Đức | Entities, REST API nghiệp vụ, ERD |
+| TV2 — Đức | Thiết kế schema gốc (`db.sql`), Auth, WebSocket, Entities, REST API nghiệp vụ, ERD |
