@@ -12,6 +12,9 @@ import { AuthService } from '../../services/auth.service';
   styleUrl: './forgot-password.css'
 })
 export class ForgotPasswordComponent implements OnDestroy {
+  // 1: Nhập email gửi mã OTP
+  // 2: Nhập mã OTP xác thực
+  // 3: Nhập mật khẩu mới
   currentStep: 1 | 2 | 3 = 1;
 
   email: string = '';
@@ -25,6 +28,7 @@ export class ForgotPasswordComponent implements OnDestroy {
   isRealEmail: boolean = false;
   isSending: boolean = false;
 
+  // Đồng hồ đếm ngược gửi lại OTP
   countdown: number = 0;
   private timerInterval: any = null;
 
@@ -34,6 +38,7 @@ export class ForgotPasswordComponent implements OnDestroy {
     this.clearCountdown();
   }
 
+  // BƯỚC 1: GỬI MÃ OTP VỀ GMAIL
   async onSendOtp() {
     this.errorMessage = '';
     this.infoMessage = '';
@@ -62,7 +67,7 @@ export class ForgotPasswordComponent implements OnDestroy {
       }
 
       this.isRealEmail = res.isRealEmail;
-      this.infoMessage = res.message || `Mã xác thực đã được gửi đến hộp thư (${emailTrim}).`;
+      this.infoMessage = res.message || `Mã xác thực đã được gửi đến hộp thư Gmail (${emailTrim}).`;
       this.currentStep = 2;
       this.startCountdown(60);
     } catch {
@@ -71,6 +76,7 @@ export class ForgotPasswordComponent implements OnDestroy {
     }
   }
 
+  // BƯỚC 2: XÁC THỰC MÃ OTP TỪ GMAIL
   onVerifyOtp() {
     this.errorMessage = '';
 
@@ -96,11 +102,13 @@ export class ForgotPasswordComponent implements OnDestroy {
     this.currentStep = 3;
   }
 
+  // Gửi lại mã OTP
   async onResendOtp() {
     if (this.countdown > 0) return;
     await this.onSendOtp();
   }
 
+  // BƯỚC 3: ĐẶT LẠI MẬT KHẨU MỚI
   onResetPassword() {
     this.errorMessage = '';
     this.successMessage = '';

@@ -2,17 +2,19 @@ import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
-import * as Stomp from 'stompjs';
+import type * as StompTypes from 'stompjs';
+// @ts-ignore
+import { Stomp } from 'stompjs/lib/stomp.js';
 import SockJS from 'sockjs-client';
 
 @Injectable({
   providedIn: 'root'
 })
 export class WebSocketService implements OnDestroy {
-  private stompClient: Stomp.Client | null = null;
+  private stompClient: StompTypes.Client | null = null;
   private isConnectedSubject = new BehaviorSubject<boolean>(false);
   public isConnected$ = this.isConnectedSubject.asObservable();
-  private subscriptions: Map<string, Stomp.Subscription> = new Map();
+  private subscriptions: Map<string, StompTypes.Subscription> = new Map();
 
   constructor(private authService: AuthService) {}
 
@@ -22,8 +24,9 @@ export class WebSocketService implements OnDestroy {
     }
 
     const socket = new SockJS(environment.wsUrl);
-    this.stompClient = Stomp.over(socket);
-    this.stompClient.debug = () => {};
+    const client: StompTypes.Client = Stomp.over(socket);
+    client.debug = () => {};
+    this.stompClient = client;
 
     const headers: { [key: string]: string } = {};
     const token = this.authService.getToken();
@@ -31,7 +34,7 @@ export class WebSocketService implements OnDestroy {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    this.stompClient.connect(
+    client.connect(
       headers,
       () => {
         this.isConnectedSubject.next(true);
@@ -42,11 +45,11 @@ export class WebSocketService implements OnDestroy {
     );
   }
 
-  subscribe(topic: string, callback: (data: any) => void): Stomp.Subscription | null {
+  subscribe(topic: string, callback: (data: any) => void): StompTypes.Subscription | null {
     if (!this.stompClient || !this.isConnectedSubject.value) {
       this.isConnected$.subscribe(connected => {
         if (connected && this.stompClient && !this.subscriptions.has(topic)) {
-          const sub = this.stompClient.subscribe(topic, (message: Stomp.Message) => {
+          const sub = this.stompClient.subscribe(topic, (message: StompTypes.Message) => {
             try {
               const body = JSON.parse(message.body);
               callback(body);
@@ -64,7 +67,7 @@ export class WebSocketService implements OnDestroy {
       this.subscriptions.get(topic)?.unsubscribe();
     }
 
-    const sub = this.stompClient.subscribe(topic, (message: Stomp.Message) => {
+    const sub = this.stompClient.subscribe(topic, (message: StompTypes.Message) => {
       try {
         const body = JSON.parse(message.body);
         callback(body);
