@@ -9,6 +9,8 @@ import {
   FriendshipResponse,
   MessageDto,
   MessageHistoryResponse,
+  UpdateProfilePayload,
+  UserProfileResponse,
   UserSearchResponse
 } from '../models/chat.models';
 
@@ -17,6 +19,14 @@ import {
 })
 export class ChatService {
   constructor(private http: HttpClient) {}
+
+  getMyProfile(): Observable<UserProfileResponse> {
+    return this.http.get<UserProfileResponse>(`${environment.apiUrl}/users/me`);
+  }
+
+  updateMyProfile(payload: UpdateProfilePayload): Observable<UserProfileResponse> {
+    return this.http.put<UserProfileResponse>(`${environment.apiUrl}/users/me`, payload);
+  }
 
   getConversations(): Observable<ConversationItemResponse[]> {
     return this.http.get<ConversationItemResponse[]>(`${environment.apiUrl}/conversations`);

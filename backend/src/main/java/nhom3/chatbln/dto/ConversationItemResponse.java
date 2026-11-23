@@ -1,5 +1,6 @@
 package nhom3.chatbln.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class ConversationItemResponse {
@@ -9,7 +10,16 @@ public class ConversationItemResponse {
     private String avatarUrl;
     private Boolean isOnline;
     private Long targetUserId;
+    private String targetUsername;
+    private String email;
+    private String phone;
+    private String gender;
+    private LocalDate dob;
+    private String bio;
+    private LocalDateTime lastSeen;
     private String lastMessage;
+    private String lastMessageSenderName;
+    private String lastMessageSenderUsername;
     private LocalDateTime lastMessageTime;
 
     public ConversationItemResponse() {
@@ -18,13 +28,43 @@ public class ConversationItemResponse {
     public ConversationItemResponse(Long id, String name, String type, String avatarUrl,
                                     Boolean isOnline, Long targetUserId,
                                     String lastMessage, LocalDateTime lastMessageTime) {
+        this(id, name, type, avatarUrl, isOnline, targetUserId,
+                null, null, null, null, null, null, null,
+                lastMessage, null, null, lastMessageTime);
+    }
+
+    public ConversationItemResponse(Long id, String name, String type, String avatarUrl,
+                                    Boolean isOnline, Long targetUserId,
+                                    String targetUsername, String email, String phone,
+                                    String gender, LocalDate dob, String bio, LocalDateTime lastSeen,
+                                    String lastMessage, LocalDateTime lastMessageTime) {
+        this(id, name, type, avatarUrl, isOnline, targetUserId,
+                targetUsername, email, phone, gender, dob, bio, lastSeen,
+                lastMessage, null, null, lastMessageTime);
+    }
+
+    public ConversationItemResponse(Long id, String name, String type, String avatarUrl,
+                                    Boolean isOnline, Long targetUserId,
+                                    String targetUsername, String email, String phone,
+                                    String gender, LocalDate dob, String bio, LocalDateTime lastSeen,
+                                    String lastMessage, String lastMessageSenderName, String lastMessageSenderUsername,
+                                    LocalDateTime lastMessageTime) {
         this.id = id;
         this.name = name;
         this.type = type;
         this.avatarUrl = avatarUrl;
         this.isOnline = isOnline;
         this.targetUserId = targetUserId;
+        this.targetUsername = targetUsername;
+        this.email = email;
+        this.phone = phone;
+        this.gender = gender;
+        this.dob = dob;
+        this.bio = bio;
+        this.lastSeen = lastSeen;
         this.lastMessage = lastMessage;
+        this.lastMessageSenderName = lastMessageSenderName;
+        this.lastMessageSenderUsername = lastMessageSenderUsername;
         this.lastMessageTime = lastMessageTime;
     }
 
@@ -52,8 +92,44 @@ public class ConversationItemResponse {
         return targetUserId;
     }
 
+    public String getTargetUsername() {
+        return targetUsername;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public LocalDate getDob() {
+        return dob;
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public LocalDateTime getLastSeen() {
+        return lastSeen;
+    }
+
     public String getLastMessage() {
         return lastMessage;
+    }
+
+    public String getLastMessageSenderName() {
+        return lastMessageSenderName;
+    }
+
+    public String getLastMessageSenderUsername() {
+        return lastMessageSenderUsername;
     }
 
     public LocalDateTime getLastMessageTime() {

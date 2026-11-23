@@ -115,6 +115,16 @@ public class MessageService {
         // Phát realtime tin nhắn tới tất cả client đang subscribe cuộc hội thoại
         messagingTemplate.convertAndSend("/topic/conversations/" + conversationId, dto);
 
+        // Phát realtime tới kênh riêng của từng thành viên để nhận được cả hội thoại mới tạo
+        memberRepository.findByConversation_Id(conversationId).forEach(member -> {
+            if (member.getUser() != null && member.getUser().getUsername() != null) {
+                messagingTemplate.convertAndSend(
+                        "/topic/users/" + member.getUser().getUsername(),
+                        dto
+                );
+            }
+        });
+
         return dto;
     }
 

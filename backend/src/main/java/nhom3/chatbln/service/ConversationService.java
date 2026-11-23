@@ -5,10 +5,13 @@ import nhom3.chatbln.dto.ConversationResponse;
 import nhom3.chatbln.entity.*;
 import nhom3.chatbln.repository.*;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -18,17 +21,20 @@ public class ConversationService {
     private final ConversationMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
+    private final MessageRepository messageRepository;
 
     public ConversationService(
             ConversationRepository conversationRepository,
             ConversationMemberRepository memberRepository,
             UserRepository userRepository,
-            FriendshipRepository friendshipRepository) {
+            FriendshipRepository friendshipRepository,
+            MessageRepository messageRepository) {
 
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.friendshipRepository = friendshipRepository;
+        this.messageRepository = messageRepository;
     }
 
     @Transactional(readOnly = true)
@@ -45,6 +51,13 @@ public class ConversationService {
             String avatarUrl = null;
             Boolean isOnline = false;
             Long targetUserId = null;
+            String targetUsername = null;
+            String email = null;
+            String phone = null;
+            String gender = null;
+            java.time.LocalDate dob = null;
+            String bio = null;
+            LocalDateTime lastSeen = null;
 
             if (conv.getType() == ConversationType.PRIVATE) {
                 List<ConversationMember> allMembers = memberRepository.findByConversation_Id(conv.getId());
@@ -55,9 +68,31 @@ public class ConversationService {
                         avatarUrl = friend.getAvatarUrl();
                         isOnline = friend.getIsOnline();
                         targetUserId = friend.getId();
+                        targetUsername = friend.getUsername();
+                        email = friend.getEmail();
+                        phone = friend.getPhone();
+                        gender = friend.getGender();
+                        dob = friend.getDob();
+                        bio = friend.getBio();
+                        lastSeen = friend.getLastSeen();
                         break;
                     }
                 }
+            }
+
+            List<Message> latestList = messageRepository.findLatestMessages(conv.getId(), PageRequest.of(0, 1));
+            String lastMessage = null;
+            String lastMessageSenderName = null;
+            String lastMessageSenderUsername = null;
+            LocalDateTime lastMessageTime = conv.getCreatedAt();
+            if (!latestList.isEmpty()) {
+                Message latest = latestList.get(0);
+                lastMessage = latest.getContent();
+                if (latest.getSender() != null) {
+                    lastMessageSenderName = latest.getSender().getFullName();
+                    lastMessageSenderUsername = latest.getSender().getUsername();
+                }
+                lastMessageTime = latest.getCreatedAt();
             }
 
             result.add(new ConversationItemResponse(
@@ -67,10 +102,24 @@ public class ConversationService {
                     avatarUrl,
                     isOnline,
                     targetUserId,
-                    null,
-                    conv.getCreatedAt()
+                    targetUsername,
+                    email,
+                    phone,
+                    gender,
+                    dob,
+                    bio,
+                    lastSeen,
+                    lastMessage,
+                    lastMessageSenderName,
+                    lastMessageSenderUsername,
+                    lastMessageTime
             ));
         }
+
+        result.sort(Comparator.comparing(
+                ConversationItemResponse::getLastMessageTime,
+                Comparator.nullsLast(Comparator.reverseOrder())
+        ));
 
         return result;
     }

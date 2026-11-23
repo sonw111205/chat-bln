@@ -29,7 +29,12 @@ CREATE TABLE users (
     username VARCHAR(50) NOT NULL,
     password VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
-    avatar_url VARCHAR(500) DEFAULT NULL,
+    email VARCHAR(120) DEFAULT NULL,
+    phone VARCHAR(20) DEFAULT NULL,
+    gender VARCHAR(20) DEFAULT 'Khác',
+    dob DATE DEFAULT NULL,
+    bio VARCHAR(300) DEFAULT NULL,
+    avatar_url MEDIUMTEXT DEFAULT NULL,
 
     is_online BOOLEAN NOT NULL DEFAULT FALSE,
     last_seen DATETIME(3) DEFAULT NULL,
@@ -212,12 +217,12 @@ COLLATE=utf8mb4_unicode_ci;
 -- (Đã được mã hóa bằng chuẩn BCrypt $2a$10$ để đăng nhập test ngay)
 
 INSERT INTO users
-(username, password, full_name, is_online)
+(username, password, full_name, email, phone, gender, dob, bio, is_online)
 VALUES
-('son_tv1', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nguyễn Giang Sơn', TRUE),
-('duc_tv2', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Đức', TRUE),
-('hieu_tv3', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Hiếu', FALSE),
-('luong_tv4', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Lương', FALSE);
+('son_tv1', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nguyễn Giang Sơn', 'son.nguyen@chatbln.vn', '0912 345 678', 'Nam', '2003-08-15', 'Nhóm trưởng • Backend Java Spring Boot & WebSocket.', FALSE),
+('duc_tv2', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Đức', 'duc.tv2@chatbln.vn', '0987 654 321', 'Nam', '2003-05-20', 'Database & REST API Developer • Chat BLN.', FALSE),
+('hieu_tv3', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Hiếu', 'hieu.tv3@chatbln.vn', '0968 888 999', 'Nam', '2003-06-18', 'Frontend Angular Developer • Chat BLN.', FALSE),
+('luong_tv4', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Lương', 'luong.tv4@chatbln.vn', '0934 567 890', 'Nam', '2003-11-10', 'QA & Integration • Chat BLN.', FALSE);
 
 
 -- Friendships

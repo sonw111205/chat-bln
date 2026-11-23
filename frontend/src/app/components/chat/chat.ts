@@ -1,12 +1,18 @@
-import { Component, OnInit, ElementRef, ViewChild, AfterViewChecked } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewChecked, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { ChatService } from '../../services/chat.service';
+import { WebSocketService } from '../../services/websocket.service';
+import { MessageDto, PresenceEvent, UserSearchResponse } from '../../models/chat.models';
 
 export interface Message {
   id: number;
   sender: 'me' | 'other';
+  senderName?: string;
+  senderUsername?: string;
+  senderAvatar?: string;
   text: string;
   time: string;
   status?: 'sent' | 'delivered' | 'read';
@@ -25,6 +31,8 @@ export interface SharedFile {
 export interface Conversation {
   id: number;
   name: string;
+  targetUserId?: number;
+  targetUsername?: string;
   avatar: string;
   online: boolean;
   statusText?: string;
@@ -72,7 +80,7 @@ export interface UserProfile {
   templateUrl: './chat.html',
   styleUrl: './chat.css'
 })
-export class ChatComponent implements OnInit, AfterViewChecked {
+export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('chatScrollContainer') private chatScrollContainer!: ElementRef;
   @ViewChild('sidebarSearchInput') private sidebarSearchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('inChatSearchInput') private inChatSearchInput?: ElementRef<HTMLInputElement>;
@@ -91,8 +99,27 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   groupNameInput: string = '';
   selectedGroupMembers: string[] = [];
 
-  // Bật/tắt Cột 4 (Thông tin bạn bè)
-  showFriendDetails: boolean = true;
+  // Gửi lời mời kết bạn & xác nhận kết bạn
+  showAddFriendModal: boolean = false;
+  friendSearchKeyword: string = '';
+  friendSearchResults: UserSearchResponse[] = [];
+  friendSearchLoading: boolean = false;
+  friendActionMessage: string = '';
+  receivedRequests: Array<{
+    friendshipId: number;
+    userId: number;
+    username: string;
+    fullName: string;
+    avatar: string;
+  }> = [];
+
+  // Bật/tắt Cột 4 (tự ẩn ở màn hình hẹp < 1220px để không bóp khung chat)
+  showFriendDetails: boolean = typeof window !== 'undefined' ? window.innerWidth >= 1220 : true;
+
+  // Thông báo nhanh dạng toast
+  toastMessage: string = '';
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  isSavingProfile: boolean = false;
 
   // Dữ liệu người dùng hiện tại (My Profile)
   currentUser: UserProfile = {
@@ -182,7 +209,13 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     }
   ];
 
-  constructor(private router: Router, private authService: AuthService) {}
+  constructor(
+    private router: Router,
+    private authService: AuthService,
+    private chatService: ChatService,
+    private wsService: WebSocketService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit() {
     const authUser = this.authService.getCurrentUser();
@@ -207,17 +240,283 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
     this.loadUserConversations(authUser.username);
     this.loadUserContacts(authUser.username);
+    this.loadReceivedFriendRequests();
 
-    if (this.conversations.length > 0) {
+    if (this.authService.getToken()) {
+      this.loadMyProfileFromServer();
+      this.wsService.subscribe(`/topic/users/${this.currentUser.username}`, (dto: MessageDto) => {
+        this.handleIncomingRealtimeMessage(dto);
+      });
+      this.wsService.subscribe('/topic/presence', (ev: PresenceEvent) => {
+        this.handlePresenceEvent(ev);
+      });
+      this.wsService.connect();
+    } else if (this.conversations.length > 0) {
       this.selectChat(this.conversations[0]);
     }
+  }
+
+  get totalUnreadCount(): number {
+    return this.conversations.reduce((sum, c) => sum + (c.isMuted ? 0 : (c.unreadCount || 0)), 0);
+  }
+
+  showToast(message: string): void {
+    this.toastMessage = message;
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.syncView();
+    this.toastTimer = setTimeout(() => {
+      this.toastMessage = '';
+      this.syncView();
+    }, 3000);
+  }
+
+  startVoiceCall(): void {
+    if (!this.activeChat) return;
+    this.showToast(`Cuộc gọi thoại tới ${this.activeChat.name} đang được phát triển.`);
+  }
+
+  startVideoCall(): void {
+    if (!this.activeChat) return;
+    this.showToast(`Cuộc gọi video tới ${this.activeChat.name} đang được phát triển.`);
+  }
+
+  formatPresenceStatus(isOnline?: boolean, lastSeen?: string): string {
+    if (isOnline) return 'Đang hoạt động';
+    if (!lastSeen) return 'Ngoại tuyến';
+    const d = new Date(lastSeen);
+    if (isNaN(d.getTime())) return 'Ngoại tuyến';
+    const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+    if (diffMin < 1) return 'Hoạt động vừa xong';
+    if (diffMin < 60) return `Hoạt động ${diffMin} phút trước`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `Hoạt động ${diffHr} giờ trước`;
+    return `Hoạt động ${Math.floor(diffHr / 24)} ngày trước`;
+  }
+
+  private loadMyProfileFromServer(): void {
+    this.chatService.getMyProfile().subscribe({
+      next: profile => {
+        this.currentUser = {
+          id: profile.id,
+          username: profile.username,
+          displayName: profile.fullName || profile.username,
+          email: profile.email || '',
+          phone: profile.phone || '',
+          gender: (profile.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác',
+          dob: profile.dob || '',
+          bio: profile.bio || '',
+          avatar: profile.avatarUrl || '/avatars/default-avatar.svg'
+        };
+        this.editFormData = { ...this.currentUser };
+        this.authService.updateUserProfile({
+          username: this.currentUser.username,
+          fullName: this.currentUser.displayName,
+          email: this.currentUser.email,
+          phone: this.currentUser.phone,
+          gender: this.currentUser.gender,
+          dob: this.currentUser.dob,
+          bio: this.currentUser.bio,
+          avatar: this.currentUser.avatar
+        });
+        this.syncView();
+      },
+      error: () => {}
+    });
+  }
+
+  private handlePresenceEvent(ev: PresenceEvent): void {
+    if (!ev || !ev.userId) return;
+    const statusText = this.formatPresenceStatus(ev.isOnline, ev.lastSeen);
+    let changed = false;
+
+    for (const conv of this.conversations) {
+      if (!conv.isGroup && conv.targetUserId === ev.userId) {
+        conv.online = !!ev.isOnline;
+        conv.statusText = statusText;
+        changed = true;
+      }
+    }
+
+    for (const contact of this.contacts) {
+      if (contact.id === ev.userId) {
+        contact.online = !!ev.isOnline;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.syncView();
+    }
+  }
+
+  private syncView(): void {
+    try {
+      this.cdr.markForCheck();
+      this.cdr.detectChanges();
+    } catch {}
+  }
+
+  private enrichConversationUsernames(): void {
+    if (!this.contacts.length || !this.conversations.length) return;
+    for (const conv of this.conversations) {
+      if (conv.targetUserId && !conv.targetUsername) {
+        const match = this.contacts.find(c => c.id === conv.targetUserId);
+        if (match?.department) {
+          conv.targetUsername = match.department.replace(/^@/, '');
+        }
+      }
+    }
+  }
+
+  private handleIncomingRealtimeMessage(dto: MessageDto): void {
+    if (!dto || typeof dto.id !== 'number' || typeof dto.conversationId !== 'number') return;
+
+    const conv = this.conversations.find(c => c.id === dto.conversationId);
+    if (!conv) {
+      // Hội thoại mới do người kia vừa khởi tạo -> tải lại danh sách từ server
+      this.loadUserConversations(this.currentUser.username, false);
+      return;
+    }
+
+    if (conv.messages.some(m => m.id === dto.id)) return;
+
+    // Xóa tin nhắn preview tạm (id âm) nếu có trước khi chèn tin thật
+    conv.messages = conv.messages.filter(m => m.id > 0);
+
+    const mapped = this.mapBackendMessage(dto);
+    conv.messages.push(mapped);
+
+    // Đưa cuộc hội thoại có tin nhắn mới lên đầu
+    const idx = this.conversations.indexOf(conv);
+    if (idx > 0) {
+      this.conversations.splice(idx, 1);
+      this.conversations.unshift(conv);
+    }
+
+    if (this.activeChat?.id === conv.id) {
+      this.shouldScrollToBottom = true;
+    } else if (mapped.sender === 'other') {
+      conv.unreadCount = (conv.unreadCount || 0) + 1;
+    }
+
+    this.syncView();
+  }
+
+  ngOnDestroy(): void {
+    this.wsService.disconnect();
+  }
+
+  private formatBackendTime(iso?: string): string {
+    if (!iso) {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  private mapBackendMessage(dto: MessageDto): Message {
+    const isMe = dto.sender?.username?.toLowerCase() === this.currentUser.username.toLowerCase();
+    return {
+      id: dto.id,
+      sender: isMe ? 'me' : 'other',
+      senderName: dto.sender?.fullName || dto.sender?.username || '',
+      senderUsername: dto.sender?.username || '',
+      senderAvatar: dto.sender?.avatarUrl || '/avatars/default-avatar.svg',
+      text: dto.content,
+      time: this.formatBackendTime(dto.createdAt),
+      status: 'read'
+    };
+  }
+
+  private subscribeConversationTopic(conv: Conversation): void {
+    if (!this.authService.getToken()) return;
+    this.wsService.subscribe(`/topic/conversations/${conv.id}`, (dto: MessageDto) => {
+      this.handleIncomingRealtimeMessage(dto);
+    });
   }
 
   private getConversationsStorageKey(username: string): string {
     return `chat_bln_conversations_${username.toLowerCase()}`;
   }
 
-  private loadUserConversations(username: string): void {
+  private loadUserConversations(username: string, autoSelectFirst: boolean = true): void {
+    if (this.authService.getToken()) {
+      this.chatService.getConversations().subscribe({
+        next: items => {
+          const prevActiveId = this.activeChat?.id;
+          const prevMap = new Map(this.conversations.map(c => [c.id, c]));
+
+          this.conversations = items.map(item => {
+            const existing = prevMap.get(item.id);
+            const matchedContact = item.targetUserId
+              ? this.contacts.find(c => c.id === item.targetUserId)
+              : undefined;
+            const isLastFromMe =
+              !!item.lastMessageSenderUsername &&
+              item.lastMessageSenderUsername.toLowerCase() === this.currentUser.username.toLowerCase();
+            const previewMessages: Message[] = item.lastMessage
+              ? [{
+                  id: -item.id,
+                  sender: isLastFromMe ? 'me' : 'other',
+                  senderName: item.lastMessageSenderName || item.name || '',
+                  senderUsername: item.lastMessageSenderUsername || '',
+                  text: item.lastMessage,
+                  time: this.formatBackendTime(item.lastMessageTime),
+                  status: 'read'
+                }]
+              : [];
+
+            return {
+              id: item.id,
+              name: item.name || `Hội thoại #${item.id}`,
+              targetUserId: item.targetUserId,
+              targetUsername: item.targetUsername || existing?.targetUsername || matchedContact?.department?.replace(/^@/, ''),
+              avatar: item.avatarUrl || '/avatars/default-avatar.svg',
+              online: !!item.isOnline,
+              statusText: item.type === 'GROUP'
+                ? 'Nhóm trò chuyện'
+                : this.formatPresenceStatus(item.isOnline, item.lastSeen),
+              unreadCount: existing?.unreadCount || 0,
+              isPinned: existing?.isPinned,
+              isMuted: existing?.isMuted,
+              isBlocked: existing?.isBlocked,
+              isGroup: item.type === 'GROUP',
+              gender: (item.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác',
+              dob: item.dob || '',
+              phone: item.phone || '',
+              email: item.email || '',
+              bio: item.bio || '',
+              sharedImages: existing?.sharedImages || [],
+              sharedFiles: existing?.sharedFiles || [],
+              messages: existing && existing.messages.some(m => m.id > 0)
+                ? existing.messages
+                : previewMessages
+            };
+          });
+
+          this.enrichConversationUsernames();
+          this.conversations.forEach(c => this.subscribeConversationTopic(c));
+
+          if (prevActiveId) {
+            const sameActive = this.conversations.find(c => c.id === prevActiveId);
+            if (sameActive) {
+              this.activeChat = sameActive;
+            }
+          } else if (autoSelectFirst && this.conversations.length > 0 && !this.activeChat) {
+            this.selectChat(this.conversations[0]);
+          }
+
+          this.syncView();
+        },
+        error: () => {
+          this.conversations = [];
+          this.syncView();
+        }
+      });
+      return;
+    }
+
     const key = this.getConversationsStorageKey(username);
     const saved = localStorage.getItem(key);
     if (saved) {
@@ -330,6 +629,217 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     this.loadUserContacts(this.currentUser.username);
   }
 
+  private getReceivedRequestsStorageKey(username: string): string {
+    return `chat_bln_friend_requests_${username.toLowerCase()}`;
+  }
+
+  loadReceivedFriendRequests(): void {
+    const token = this.authService.getToken();
+    if (token) {
+      this.chatService.getFriends().subscribe({
+        next: friends => {
+          this.contacts = friends.map(f => ({
+            id: f.id,
+            name: f.fullName || f.username,
+            avatar: f.avatarUrl || '/avatars/default-avatar.svg',
+            phone: '',
+            online: f.isOnline,
+            department: `@${f.username}`
+          }));
+          this.enrichConversationUsernames();
+          this.syncView();
+        },
+        error: () => {}
+      });
+
+      this.chatService.getReceivedFriendRequests().subscribe({
+        next: reqs => {
+          if (reqs.length === 0) {
+            this.receivedRequests = [];
+            this.syncView();
+            return;
+          }
+          this.chatService.searchUsers('').subscribe({
+            next: users => {
+              this.receivedRequests = reqs.map(r => {
+                const sender = users.find(u => u.id === r.requesterId);
+                return {
+                  friendshipId: r.id,
+                  userId: r.requesterId,
+                  username: sender?.username || `user_${r.requesterId}`,
+                  fullName: sender?.fullName || `Người dùng #${r.requesterId}`,
+                  avatar: sender?.avatarUrl || '/avatars/default-avatar.svg'
+                };
+              });
+              this.syncView();
+            },
+            error: () => {
+              this.receivedRequests = reqs.map(r => ({
+                friendshipId: r.id,
+                userId: r.requesterId,
+                username: `user_${r.requesterId}`,
+                fullName: `Người dùng #${r.requesterId}`,
+                avatar: '/avatars/default-avatar.svg'
+              }));
+              this.syncView();
+            }
+          });
+        },
+        error: () => {}
+      });
+      return;
+    }
+
+    try {
+      const raw = localStorage.getItem(this.getReceivedRequestsStorageKey(this.currentUser.username));
+      this.receivedRequests = raw ? JSON.parse(raw) : [];
+    } catch {
+      this.receivedRequests = [];
+    }
+  }
+
+  openAddFriendModal(): void {
+    this.friendSearchKeyword = '';
+    this.friendSearchResults = [];
+    this.friendActionMessage = '';
+    this.showAddFriendModal = true;
+    this.searchUsersForFriend();
+  }
+
+  closeAddFriendModal(): void {
+    this.showAddFriendModal = false;
+  }
+
+  searchUsersForFriend(): void {
+    const keyword = this.friendSearchKeyword.trim();
+    const token = this.authService.getToken();
+
+    if (token) {
+      this.friendSearchLoading = true;
+      this.syncView();
+      this.chatService.searchUsers(keyword).subscribe({
+        next: users => {
+          this.friendSearchResults = users;
+          this.friendSearchLoading = false;
+          this.syncView();
+        },
+        error: () => {
+          this.friendSearchLoading = false;
+          this.friendSearchResults = [];
+          this.syncView();
+        }
+      });
+      return;
+    }
+
+    const myFriends = this.getFriendUsernames(this.currentUser.username).map(u => u.toLowerCase());
+    this.friendSearchResults = this.authService.getUsers()
+      .filter(u =>
+        u.username.toLowerCase() !== this.currentUser.username.toLowerCase() &&
+        (!keyword ||
+          (u.fullName || '').toLowerCase().includes(keyword.toLowerCase()) ||
+          u.username.toLowerCase().includes(keyword.toLowerCase()))
+      )
+      .map(u => ({
+        id: u.id || Date.now(),
+        username: u.username,
+        fullName: u.fullName || u.username,
+        avatarUrl: u.avatar || '/avatars/default-avatar.svg',
+        isOnline: true,
+        isFriend: myFriends.includes(u.username.toLowerCase()),
+        friendshipStatus: myFriends.includes(u.username.toLowerCase()) ? 'ACCEPTED' : undefined
+      }));
+  }
+
+  sendFriendRequestToUser(user: UserSearchResponse): void {
+    this.friendActionMessage = '';
+    const token = this.authService.getToken();
+
+    if (token) {
+      this.chatService.sendFriendRequest(user.id).subscribe({
+        next: () => {
+          user.friendshipStatus = 'PENDING';
+          this.friendActionMessage = `Đã gửi lời mời kết bạn tới ${user.fullName || user.username}!`;
+          this.syncView();
+        },
+        error: err => {
+          this.friendActionMessage = err?.error?.message || 'Không thể gửi lời mời kết bạn.';
+          this.syncView();
+        }
+      });
+      return;
+    }
+
+    const key = this.getReceivedRequestsStorageKey(user.username);
+    const existing: Array<{ friendshipId: number; userId: number; username: string; fullName: string; avatar: string }> =
+      JSON.parse(localStorage.getItem(key) || '[]');
+    if (!existing.some(r => r.username.toLowerCase() === this.currentUser.username.toLowerCase())) {
+      existing.push({
+        friendshipId: Date.now(),
+        userId: this.currentUser.id,
+        username: this.currentUser.username,
+        fullName: this.currentUser.displayName,
+        avatar: this.currentUser.avatar
+      });
+      localStorage.setItem(key, JSON.stringify(existing));
+    }
+    user.friendshipStatus = 'PENDING';
+    this.friendActionMessage = `Đã gửi lời mời kết bạn tới ${user.fullName || user.username}!`;
+  }
+
+  acceptFriendRequestItem(req: { friendshipId: number; userId: number; username: string; fullName: string; avatar: string }): void {
+    const token = this.authService.getToken();
+    if (token) {
+      this.chatService.acceptFriendRequest(req.friendshipId).subscribe({
+        next: () => {
+          this.receivedRequests = this.receivedRequests.filter(r => r.friendshipId !== req.friendshipId);
+          this.loadReceivedFriendRequests();
+          this.syncView();
+        },
+        error: err => {
+          alert(err?.error?.message || 'Không thể xác nhận lời mời kết bạn.');
+        }
+      });
+      return;
+    }
+
+    this.addFriend({
+      id: req.userId,
+      name: req.fullName,
+      avatar: req.avatar,
+      phone: '',
+      online: true,
+      department: `@${req.username}`
+    });
+    this.receivedRequests = this.receivedRequests.filter(r => r.friendshipId !== req.friendshipId);
+    localStorage.setItem(
+      this.getReceivedRequestsStorageKey(this.currentUser.username),
+      JSON.stringify(this.receivedRequests)
+    );
+  }
+
+  rejectFriendRequestItem(req: { friendshipId: number; userId: number; username: string; fullName: string; avatar: string }): void {
+    const token = this.authService.getToken();
+    if (token) {
+      this.chatService.rejectFriendRequest(req.friendshipId).subscribe({
+        next: () => {
+          this.receivedRequests = this.receivedRequests.filter(r => r.friendshipId !== req.friendshipId);
+          this.syncView();
+        },
+        error: err => {
+          alert(err?.error?.message || 'Không thể từ chối lời mời kết bạn.');
+        }
+      });
+      return;
+    }
+
+    this.receivedRequests = this.receivedRequests.filter(r => r.friendshipId !== req.friendshipId);
+    localStorage.setItem(
+      this.getReceivedRequestsStorageKey(this.currentUser.username),
+      JSON.stringify(this.receivedRequests)
+    );
+  }
+
   ngAfterViewChecked() {
     if (this.shouldScrollToBottom) {
       this.scrollToBottom();
@@ -386,9 +896,65 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     this.showInChatSearch = false;
     this.inChatSearchTerm = '';
     this.shouldScrollToBottom = true;
+
+    if (this.authService.getToken()) {
+      this.subscribeConversationTopic(chat);
+      this.chatService.getMessages(chat.id).subscribe({
+        next: res => {
+          chat.messages = (res.messages || []).map(m => this.mapBackendMessage(m));
+          this.shouldScrollToBottom = true;
+          this.syncView();
+        },
+        error: () => {
+          this.syncView();
+        }
+      });
+    }
   }
 
   selectContact(contact: Contact) {
+    if (this.authService.getToken()) {
+      const existing = this.conversations.find(c => !c.isGroup && c.targetUserId === contact.id);
+      if (existing) {
+        this.activeTab = 'messages';
+        this.selectChat(existing);
+        return;
+      }
+      this.chatService.createPrivateConversation(contact.id).subscribe({
+        next: res => {
+          let conv = this.conversations.find(c => c.id === res.id);
+          if (!conv) {
+            conv = {
+              id: res.id,
+              name: contact.name,
+              targetUserId: contact.id,
+              targetUsername: contact.department?.replace(/^@/, ''),
+              avatar: contact.avatar || '/avatars/default-avatar.svg',
+              online: contact.online,
+              statusText: contact.online ? 'Đang hoạt động' : 'Ngoại tuyến',
+              unreadCount: 0,
+              gender: 'Khác',
+              dob: '',
+              phone: contact.phone || '',
+              email: '',
+              bio: '',
+              sharedImages: [],
+              sharedFiles: [],
+              messages: []
+            };
+            this.conversations.unshift(conv);
+          }
+          this.activeTab = 'messages';
+          this.selectChat(conv);
+          this.syncView();
+        },
+        error: err => {
+          alert(err?.error?.message || 'Không thể mở cuộc trò chuyện.');
+        }
+      });
+      return;
+    }
+
     let existingChat = this.conversations.find(c => c.name === contact.name);
     if (!existingChat) {
       const targetUser = this.authService.getUsers().find(
@@ -425,6 +991,34 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   sendMessage() {
     const text = this.newMessageText.trim();
     if (!text || !this.activeChat || this.activeChat.isBlocked) return;
+
+    if (this.authService.getToken()) {
+      const targetChat = this.activeChat;
+      this.newMessageText = '';
+      this.showEmojiPicker = false;
+      this.syncView();
+      this.chatService.sendMessage(targetChat.id, text).subscribe({
+        next: dto => {
+          targetChat.messages = targetChat.messages.filter(m => m.id > 0);
+          if (!targetChat.messages.some(m => m.id === dto.id)) {
+            targetChat.messages.push(this.mapBackendMessage(dto));
+          }
+          const idx = this.conversations.indexOf(targetChat);
+          if (idx > 0) {
+            this.conversations.splice(idx, 1);
+            this.conversations.unshift(targetChat);
+          }
+          this.shouldScrollToBottom = true;
+          this.syncView();
+        },
+        error: err => {
+          this.newMessageText = text;
+          this.syncView();
+          alert(err?.error?.message || 'Gửi tin nhắn thất bại.');
+        }
+      });
+      return;
+    }
 
     const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const newMsg: Message = {
@@ -485,6 +1079,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       this.activeChat.sharedImages.unshift(reader.result);
       this.shouldScrollToBottom = true;
       this.saveUserConversations();
+      this.syncView();
     };
     reader.readAsDataURL(file);
     input.value = '';
@@ -522,6 +1117,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       this.activeChat.sharedFiles.unshift(sharedFile);
       this.shouldScrollToBottom = true;
       this.saveUserConversations();
+      this.syncView();
     };
     reader.readAsDataURL(file);
     input.value = '';
@@ -542,12 +1138,14 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     if (!this.activeChat) return;
     this.activeChat.isMuted = !this.activeChat.isMuted;
     this.saveUserConversations();
+    this.showToast(this.activeChat.isMuted ? 'Đã tắt thông báo hội thoại.' : 'Đã bật thông báo hội thoại.');
   }
 
   togglePinChat() {
     if (!this.activeChat) return;
     this.activeChat.isPinned = !this.activeChat.isPinned;
     this.saveUserConversations();
+    this.showToast(this.activeChat.isPinned ? 'Đã ghim hội thoại lên đầu.' : 'Đã bỏ ghim hội thoại.');
   }
 
   openCreateGroupModal() {
@@ -668,6 +1266,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       const reader = new FileReader();
       reader.onload = (e: any) => {
         this.editFormData.avatar = e.target.result;
+        this.syncView();
       };
       reader.readAsDataURL(file);
     }
@@ -675,27 +1274,66 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   saveProfile() {
     if (!this.editFormData.displayName.trim()) {
-      alert('Tên hiển thị không được để trống!');
+      this.showToast('Tên hiển thị không được để trống!');
       return;
     }
 
-    this.currentUser = { ...this.editFormData };
-    this.authService.updateUserProfile({
-      username: this.currentUser.username,
-      fullName: this.currentUser.displayName,
-      phone: this.currentUser.phone,
-      gender: this.currentUser.gender,
-      dob: this.currentUser.dob,
-      bio: this.currentUser.bio,
-      avatar: this.currentUser.avatar
-    });
+    const applyLocalSave = () => {
+      this.currentUser = { ...this.editFormData };
+      this.authService.updateUserProfile({
+        username: this.currentUser.username,
+        fullName: this.currentUser.displayName,
+        email: this.currentUser.email,
+        phone: this.currentUser.phone,
+        gender: this.currentUser.gender,
+        dob: this.currentUser.dob,
+        bio: this.currentUser.bio,
+        avatar: this.currentUser.avatar
+      });
 
-    this.isEditingProfile = false;
-    this.profileSaveSuccess = true;
+      this.isEditingProfile = false;
+      this.isSavingProfile = false;
+      this.profileSaveSuccess = true;
+      this.showToast('Đã cập nhật hồ sơ thành công!');
+      this.syncView();
 
-    setTimeout(() => {
-      this.profileSaveSuccess = false;
-    }, 3000);
+      setTimeout(() => {
+        this.profileSaveSuccess = false;
+        this.syncView();
+      }, 3000);
+    };
+
+    if (this.authService.getToken()) {
+      this.isSavingProfile = true;
+      this.syncView();
+      this.chatService.updateMyProfile({
+        fullName: this.editFormData.displayName.trim(),
+        email: this.editFormData.email?.trim() || '',
+        phone: this.editFormData.phone?.trim() || '',
+        gender: this.editFormData.gender || 'Khác',
+        dob: this.editFormData.dob ? this.editFormData.dob : null,
+        bio: this.editFormData.bio?.trim() || '',
+        avatarUrl: this.editFormData.avatar || '/avatars/default-avatar.svg'
+      }).subscribe({
+        next: updated => {
+          this.editFormData.displayName = updated.fullName || this.editFormData.displayName;
+          this.editFormData.email = updated.email || '';
+          this.editFormData.phone = updated.phone || '';
+          this.editFormData.gender = (updated.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác';
+          this.editFormData.dob = updated.dob || '';
+          this.editFormData.bio = updated.bio || '';
+          this.editFormData.avatar = updated.avatarUrl || '/avatars/default-avatar.svg';
+          applyLocalSave();
+        },
+        error: err => {
+          this.isSavingProfile = false;
+          this.showToast(err?.error?.message || 'Cập nhật hồ sơ thất bại!');
+        }
+      });
+      return;
+    }
+
+    applyLocalSave();
   }
 
   // Đăng xuất

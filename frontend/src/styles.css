@@ -1,25 +1,126 @@
-/* Global styles */
+/* Global Design Tokens & Studio Workspace Surface */
+:root {
+  --bln-bg-canvas: #f3f6fb;
+  --bln-bg-surface: #ffffff;
+  --bln-bg-subtle: #f8fafc;
+  --bln-bg-rail: #0f172a;
+  --bln-border: #e2e8f0;
+  --bln-border-strong: #cbd5e1;
+
+  --bln-ink-primary: #0f172a;
+  --bln-ink-secondary: #475569;
+  --bln-ink-muted: #64748b;
+
+  --bln-brand: #2563eb;
+  --bln-brand-hover: #1d4ed8;
+  --bln-brand-soft: #eff6ff;
+  --bln-brand-ring: rgba(37, 99, 235, 0.22);
+
+  --bln-online: #10b981;
+  --bln-danger: #e11d48;
+  --bln-warning: #d97706;
+
+  --bln-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --bln-shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --bln-shadow-md: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --bln-shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.18);
+
+  --bln-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --bln-font-display: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: #f8f9fa;
-  overflow: hidden;
+  font-family: var(--bln-font-sans);
+  color: var(--bln-ink-primary);
+  background-color: var(--bln-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--bln-brand);
 }
 
-/* Custom modern scrollbar */
+::selection {
+  background-color: rgba(37, 99, 235, 0.16);
+  color: var(--bln-ink-primary);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--bln-font-display);
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bln-brand);
+  outline-offset: 2px;
+}
+
+/* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.25);
+  border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(100, 116, 139, 0.45);
+}
+
+/* Tabular numbers for timestamps & badges */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Authored subtle motion */
+@keyframes blnFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blnScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes blnPulseDot {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  60% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

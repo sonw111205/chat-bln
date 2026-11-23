@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
@@ -20,11 +20,13 @@ export class LoginComponent implements OnInit {
   errorMessage: string = '';
   successMessage: string = '';
   isSubmitting: boolean = false;
+  showPassword: boolean = false;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
-    private authService: AuthService
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef
   ) { }
 
   ngOnInit() {
@@ -60,15 +62,19 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    // 2. Xác thực tài khoản ngay lập tức (không chờ đợi)
-    const result = this.authService.login(usernameOrEmail, password);
-
-    if (!result.success) {
-      this.errorMessage = result.message || 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
-      return;
-    }
-
-    // 3. Đăng nhập thành công -> chuyển ngay sang /chat
-    this.router.navigate(['/chat']);
+    // 2. Xác thực tài khoản qua Backend API (/api/auth/login)
+    this.isSubmitting = true;
+    this.authService.loginApi(usernameOrEmail, password).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.cdr.detectChanges();
+        this.router.navigate(['/chat']);
+      },
+      error: (err) => {
+        this.isSubmitting = false;
+        this.errorMessage = err?.error?.message || 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 }

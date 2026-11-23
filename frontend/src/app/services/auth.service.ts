@@ -1,4 +1,8 @@
 import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, tap } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthResponse } from '../models/chat.models';
 
 export interface User {
   id?: number;
@@ -22,6 +26,7 @@ export class AuthService {
   private readonly USERS_STORAGE_KEY = 'chat_bln_users';
   private readonly CURRENT_USER_KEY = 'user';
   private readonly PROFILE_STORAGE_KEY = 'user_profile';
+  private readonly TOKEN_STORAGE_KEY = 'chat_bln_token';
   private readonly OTP_STORAGE_KEY = 'chat_bln_pending_otp';
 
   // =========================================================================
@@ -34,7 +39,7 @@ export class AuthService {
     publicKey: ''    // <-- Dán Public Key của bạn vào đây (VD: 'xxxxxx')
   };
 
-  constructor() {
+  constructor(private http: HttpClient) {
     this.initDefaultUsers();
   }
 
@@ -174,13 +179,81 @@ export class AuthService {
     }
   }
 
-  // Lấy token JWT (dùng khi tích hợp API)
-  getToken(): string | null {
-    return localStorage.getItem('chat_bln_token');
+  // Đăng ký tài khoản mới qua Backend API (/api/auth/register)
+  registerApi(user: User): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, {
+      username: user.username.trim(),
+      password: user.password,
+      fullName: user.fullName.trim(),
+      email: user.email?.trim() || null,
+      phone: user.phone?.trim() || null,
+      gender: user.gender || 'Khác',
+      dob: user.dob || null,
+      bio: user.bio?.trim() || null
+    }).pipe(
+      tap(res => {
+        const users = this.getUsers();
+        const exists = users.some(u => u.username.toLowerCase() === res.username.toLowerCase());
+        if (!exists) {
+          users.push({
+            ...user,
+            id: res.id,
+            username: res.username,
+            fullName: res.fullName,
+            avatar: user.avatar || '/avatars/default-avatar.svg'
+          });
+          localStorage.setItem(this.USERS_STORAGE_KEY, JSON.stringify(users));
+        }
+      })
+    );
   }
 
-  // Đăng xuất
+  // Đăng nhập qua Backend API (/api/auth/login)
+  loginApi(username: string, password: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, {
+      username: username.trim(),
+      password
+    }).pipe(
+      tap(res => {
+        localStorage.setItem(this.TOKEN_STORAGE_KEY, res.token);
+        const existingLocal = this.getUsers().find(
+          u => u.username.toLowerCase() === res.username.toLowerCase()
+        );
+        const nameParts = (res.fullName || res.username).trim().split(/\s+/);
+        const firstName = existingLocal?.firstName || nameParts[nameParts.length - 1] || res.username;
+        const lastName = existingLocal?.lastName || nameParts.slice(0, -1).join(' ');
+        const mergedUser: User = {
+          id: res.id,
+          username: res.username,
+          email: existingLocal?.email || '',
+          firstName,
+          lastName,
+          fullName: res.fullName || res.username,
+          dob: existingLocal?.dob || '',
+          phone: existingLocal?.phone || '',
+          gender: existingLocal?.gender || 'Nam',
+          bio: existingLocal?.bio || '',
+          avatar: existingLocal?.avatar || '/avatars/default-avatar.svg'
+        };
+        this.setCurrentUser(mergedUser);
+      })
+    );
+  }
+
+  // Lấy token JWT (dùng khi tích hợp API)
+  getToken(): string | null {
+    return localStorage.getItem(this.TOKEN_STORAGE_KEY);
+  }
+
+  // Đăng xuất (thông báo backend cập nhật offline rồi xóa phiên)
   logout(): void {
+    const token = this.getToken();
+    if (token) {
+      this.http.post(`${environment.apiUrl}/auth/logout`, {}).subscribe({
+        error: () => {}
+      });
+    }
+    localStorage.removeItem(this.TOKEN_STORAGE_KEY);
     localStorage.removeItem(this.CURRENT_USER_KEY);
     localStorage.removeItem(this.PROFILE_STORAGE_KEY);
   }

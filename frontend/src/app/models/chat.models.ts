@@ -10,7 +10,29 @@ export interface UserProfileResponse {
   id: number;
   username: string;
   fullName: string;
+  email?: string;
+  phone?: string;
+  gender?: string;
+  dob?: string;
+  bio?: string;
   avatarUrl?: string;
+  isOnline: boolean;
+  lastSeen?: string;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  gender?: string;
+  dob?: string | null;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export interface PresenceEvent {
+  userId: number;
+  username: string;
   isOnline: boolean;
   lastSeen?: string;
 }
@@ -57,7 +79,16 @@ export interface ConversationItemResponse {
   avatarUrl?: string;
   isOnline?: boolean;
   targetUserId?: number;
+  targetUsername?: string;
+  email?: string;
+  phone?: string;
+  gender?: string;
+  dob?: string;
+  bio?: string;
+  lastSeen?: string;
   lastMessage?: string;
+  lastMessageSenderName?: string;
+  lastMessageSenderUsername?: string;
   lastMessageTime?: string;
 }
 
@@ -78,7 +109,7 @@ export interface MessageDto {
 
 export interface MessageHistoryResponse {
   conversationId: number;
-  conversationType: string;
+  conversationType: 'PRIVATE' | 'GROUP';
   messages: MessageDto[];
   size: number;
   hasMore: boolean;

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -17,6 +17,8 @@ export class RegisterComponent {
     firstName: '',       // Tên
     username: '',        // Tên tài khoản
     email: '',           // Email
+    phone: '',           // Số điện thoại
+    gender: 'Nam' as 'Nam' | 'Nữ' | 'Khác',
     dob: '',             // Ngày tháng năm sinh (YYYY-MM-DD)
     password: '',        // Mật khẩu
     confirmPassword: ''  // Xác nhận mật khẩu
@@ -25,8 +27,13 @@ export class RegisterComponent {
   errorMessage: string = '';
   successMessage: string = '';
   isSubmitting: boolean = false;
+  showPassword: boolean = false;
 
-  constructor(private router: Router, private authService: AuthService) {}
+  constructor(
+    private router: Router,
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   onRegister() {
     this.errorMessage = '';
@@ -80,8 +87,9 @@ export class RegisterComponent {
       return;
     }
 
-    // 6. Gửi đăng ký qua AuthService (Xử lý ngay lập tức)
-    const result = this.authService.register({
+    // 6. Gửi đăng ký qua Backend API (/api/auth/register)
+    this.isSubmitting = true;
+    this.authService.registerApi({
       username: username.trim(),
       email: email.trim(),
       password: password,
@@ -89,22 +97,25 @@ export class RegisterComponent {
       lastName: lastName.trim(),
       fullName: `${lastName.trim()} ${firstName.trim()}`,
       dob: dob,
-      gender: 'Nam',
-      phone: '0988 888 888',
-      bio: `Chào bạn, mình là ${firstName.trim()}!`
+      gender: this.registerData.gender || 'Khác',
+      phone: this.registerData.phone.trim(),
+      bio: `Xin chào, mình là ${firstName.trim()}!`
+    }).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.successMessage = 'Đăng ký tài khoản thành công! Đang chuyển hướng sang đăng nhập...';
+        this.cdr.detectChanges();
+        setTimeout(() => {
+          this.router.navigate(['/login'], {
+            queryParams: { registered: 'success', username: username.trim() }
+          });
+        }, 300);
+      },
+      error: (err) => {
+        this.isSubmitting = false;
+        this.errorMessage = err?.error?.message || 'Đăng ký tài khoản thất bại! Kiểm tra kết nối máy chủ.';
+        this.cdr.detectChanges();
+      }
     });
-
-    if (!result.success) {
-      this.errorMessage = result.message || 'Đăng ký tài khoản thất bại!';
-      return;
-    }
-
-    this.successMessage = 'Đăng ký tài khoản thành công! Đang chuyển hướng sang đăng nhập...';
-    
-    setTimeout(() => {
-      this.router.navigate(['/login'], { 
-        queryParams: { registered: 'success', username: username.trim() } 
-      });
-    }, 300);
   }
 }
