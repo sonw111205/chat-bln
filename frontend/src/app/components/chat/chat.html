@@ -1,1461 +1,1788 @@
-<div class="chat-workspace" [class.mobile-chat-open]="mobileView === 'chat'">
+<a class="skip-link" href="#chat-main-stage">Chuyển tới nội dung hội thoại</a>
+
+<div class="workspace" [class.mobile-chat-open]="mobileView === 'chat'">
 
   <!-- ======================================================== -->
-  <!-- CỘT 1: NAVIGATION RAIL (iPadOS / Material 3 >= 768px)     -->
+  <!-- CỘT 1: NAVIGATION RAIL (TABLET & DESKTOP >= 768px)       -->
   <!-- ======================================================== -->
-  <aside class="sys-rail" aria-label="Thanh điều hướng">
-    <div class="rail-top">
+  <nav class="nav-rail" aria-label="Điều hướng chính">
+    <div class="rail-group">
       <div class="rail-brand" title="Chat BLN">
-        <img src="/logo.svg" alt="Chat BLN" class="rail-logo">
+        <img src="/logo.svg" alt="Chat BLN" width="36" height="36" class="rail-brand-img">
       </div>
 
-      <nav class="rail-nav">
-        <button
-          type="button"
-          class="rail-item"
-          [class.active]="activeTab === 'messages'"
-          (click)="switchPrimaryTab('messages')"
-          title="Tin nhắn">
-          <span class="rail-pill">
-            <i class="bi" [class.bi-chat-fill]="activeTab === 'messages'" [class.bi-chat]="activeTab !== 'messages'"></i>
-            <span *ngIf="totalUnreadCount > 0" class="sys-badge tabular-nums">{{ totalUnreadCount > 99 ? '99+' : totalUnreadCount }}</span>
-          </span>
-          <span class="rail-label">Tin nhắn</span>
-        </button>
-
-        <button
-          type="button"
-          class="rail-item"
-          [class.active]="activeTab === 'contacts'"
-          (click)="switchPrimaryTab('contacts')"
-          title="Danh bạ">
-          <span class="rail-pill">
-            <i class="bi" [class.bi-people-fill]="activeTab === 'contacts'" [class.bi-people]="activeTab !== 'contacts'"></i>
-            <span *ngIf="receivedRequests.length > 0" class="sys-badge tabular-nums">{{ receivedRequests.length }}</span>
-          </span>
-          <span class="rail-label">Danh bạ</span>
-        </button>
-      </nav>
-    </div>
-
-    <div class="rail-bottom">
       <button
         type="button"
-        class="rail-icon-only"
+        class="rail-tab"
+        [class.active]="activeTab === 'messages'"
+        [attr.aria-current]="activeTab === 'messages' ? 'page' : null"
+        (click)="switchPrimaryTab('messages')"
+        aria-label="Tin nhắn">
+        <span class="rail-tab-icon">
+          <app-icon name="message" [size]="20" />
+          @if (totalUnreadCount > 0) {
+            <span class="badge-count tabular-nums">{{ totalUnreadCount > 99 ? '99+' : totalUnreadCount }}</span>
+          }
+        </span>
+        <span class="rail-tab-label">Tin nhắn</span>
+      </button>
+
+      <button
+        type="button"
+        class="rail-tab"
+        [class.active]="activeTab === 'contacts'"
+        [attr.aria-current]="activeTab === 'contacts' ? 'page' : null"
+        (click)="switchPrimaryTab('contacts')"
+        aria-label="Danh bạ">
+        <span class="rail-tab-icon">
+          <app-icon name="users" [size]="20" />
+          @if (receivedRequests.length > 0) {
+            <span class="badge-count tabular-nums">{{ receivedRequests.length }}</span>
+          }
+        </span>
+        <span class="rail-tab-label">Danh bạ</span>
+      </button>
+    </div>
+
+    <div class="rail-group bottom">
+      <button
+        type="button"
+        class="ui-icon-btn"
+        (click)="openJoinGroupModalWithCode('')"
+        aria-label="Tham gia nhóm bằng liên kết hoặc mã mời"
+        title="Tham gia nhóm bằng mã mời">
+        <app-icon name="link" [size]="19" />
+      </button>
+
+      <button
+        type="button"
+        class="ui-icon-btn"
         (click)="toggleTheme()"
-        [title]="isDarkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'">
-        <i class="bi" [class.bi-sun-fill]="isDarkMode" [class.bi-moon-stars-fill]="!isDarkMode"></i>
+        [attr.aria-label]="isDarkMode ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'"
+        [title]="isDarkMode ? 'Chế độ Sáng' : 'Chế độ Tối'">
+        <app-icon [name]="isDarkMode ? 'sun' : 'moon'" [size]="19" />
       </button>
 
       <button
         type="button"
-        class="rail-avatar-btn"
+        class="rail-profile-btn"
         (click)="openProfileModal()"
-        [title]="currentUser.displayName + ' (@' + currentUser.username + ') - ' + myPresenceLabel()">
-        <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="rail-avatar">
-        <span class="presence-dot" [ngClass]="myPresenceDotClass()"></span>
+        [attr.aria-label]="'Hồ sơ ' + currentUser.displayName + ', trạng thái ' + myPresenceLabel()"
+        [title]="currentUser.displayName + ' — ' + myPresenceLabel()">
+        <img
+          [src]="resolveAvatarUrl(currentUser.avatar)"
+          [alt]="currentUser.displayName"
+          width="36"
+          height="36"
+          class="avatar-sm">
+        <span class="status-dot" [ngClass]="myPresenceDotClass()" aria-hidden="true"></span>
       </button>
 
       <button
         type="button"
-        class="rail-icon-only danger"
+        class="ui-icon-btn danger"
         (click)="onLogout()"
+        aria-label="Đăng xuất tài khoản"
         title="Đăng xuất">
-        <i class="bi bi-box-arrow-right"></i>
+        <app-icon name="logout" [size]="19" />
       </button>
     </div>
+  </nav>
+
+  <!-- ======================================================== -->
+  <!-- CỘT 2: DANH SÁCH HỘI THOẠI / DANH BẠ                      -->
+  <!-- ======================================================== -->
+  <aside class="list-pane" [attr.aria-label]="activeTab === 'messages' ? 'Danh sách cuộc trò chuyện' : 'Danh bạ bạn bè'">
+    <header class="list-header">
+      <div class="list-title-bar">
+        <div class="list-title-group">
+          <img src="/logo.svg" alt="" width="28" height="28" class="mobile-only-logo">
+          <h1 class="pane-title">{{ activeTab === 'messages' ? 'Tin nhắn' : 'Danh bạ' }}</h1>
+        </div>
+
+        <div class="list-actions">
+          <button
+            type="button"
+            class="ui-icon-btn mobile-only-btn"
+            (click)="toggleTheme()"
+            [attr.aria-label]="isDarkMode ? 'Chế độ Sáng' : 'Chế độ Tối'">
+            <app-icon [name]="isDarkMode ? 'sun' : 'moon'" [size]="18" />
+          </button>
+          <button
+            type="button"
+            class="ui-icon-btn"
+            (click)="openJoinGroupModalWithCode('')"
+            aria-label="Tham gia nhóm qua liên kết"
+            title="Tham gia nhóm qua liên kết">
+            <app-icon name="link" [size]="18" />
+          </button>
+          <button
+            type="button"
+            class="ui-icon-btn"
+            (click)="openAddFriendModal()"
+            aria-label="Thêm bạn bè"
+            title="Thêm bạn bè">
+            <app-icon name="user-plus" [size]="18" />
+          </button>
+          <button
+            type="button"
+            class="ui-icon-btn active"
+            (click)="startNewMessage()"
+            aria-label="Tạo cuộc trò chuyện mới"
+            title="Soạn tin nhắn mới">
+            <app-icon name="compose" [size]="18" />
+          </button>
+        </div>
+      </div>
+
+      <div class="search-field-wrap">
+        <label for="sidebar-search" class="sr-only">Tìm kiếm</label>
+        <span class="search-icon"><app-icon name="search" [size]="15" /></span>
+        <input
+          id="sidebar-search"
+          type="search"
+          class="search-input"
+          [placeholder]="activeTab === 'messages' ? 'Tìm hội thoại hoặc tin nhắn...' : 'Tìm bạn bè theo tên hoặc @username...'"
+          [(ngModel)]="searchTerm">
+        @if (searchTerm) {
+          <button type="button" class="search-clear-btn" (click)="searchTerm = ''" aria-label="Xóa từ khóa tìm kiếm">
+            <app-icon name="x" [size]="14" />
+          </button>
+        }
+      </div>
+
+      @if (activeTab === 'messages') {
+        <div class="filter-bar" role="tablist" aria-label="Lọc cuộc trò chuyện">
+          <button
+            type="button"
+            role="tab"
+            class="filter-chip"
+            [class.active]="conversationFilter === 'all'"
+            [attr.aria-selected]="conversationFilter === 'all'"
+            (click)="setConversationFilter('all')">
+            Tất cả
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-chip"
+            [class.active]="conversationFilter === 'unread'"
+            [attr.aria-selected]="conversationFilter === 'unread'"
+            (click)="setConversationFilter('unread')">
+            Chưa đọc
+            @if (totalUnreadCount > 0) {
+              <span class="chip-count tabular-nums">{{ totalUnreadCount }}</span>
+            }
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-chip"
+            [class.active]="conversationFilter === 'groups'"
+            [attr.aria-selected]="conversationFilter === 'groups'"
+            (click)="setConversationFilter('groups')">
+            Nhóm
+          </button>
+        </div>
+      }
+    </header>
+
+    <!-- DANH SÁCH HỘI THOẠI -->
+    @if (activeTab === 'messages') {
+      <div class="list-scroll">
+        @if (isLoadingConversations && conversations.length === 0) {
+          <div class="skeleton-list" aria-busy="true" aria-label="Đang tải cuộc trò chuyện">
+            @for (row of skeletonRows; track row) {
+              <div class="skeleton-conv-row">
+                <div class="ui-skeleton sk-avatar"></div>
+                <div class="sk-lines">
+                  <div class="ui-skeleton sk-line-title"></div>
+                  <div class="ui-skeleton sk-line-sub"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (filteredConversations.length === 0) {
+          <div class="empty-state">
+            <div class="empty-icon"><app-icon name="message" [size]="22" /></div>
+            <h2 class="empty-title">
+              {{ searchTerm.trim() ? 'Không tìm thấy kết quả' : 'Chưa có cuộc trò chuyện' }}
+            </h2>
+            <p class="empty-desc">
+              {{ searchTerm.trim()
+                ? 'Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm.'
+                : 'Kết nối bạn bè hoặc tham gia nhóm bằng mã mời để bắt đầu trò chuyện.' }}
+            </p>
+            @if (!searchTerm.trim()) {
+              <div class="empty-actions">
+                <button type="button" class="ui-btn ui-btn-primary sm" (click)="startNewMessage()">
+                  Bắt đầu trò chuyện
+                </button>
+                <button type="button" class="ui-btn ui-btn-secondary sm" (click)="openJoinGroupModalWithCode('')">
+                  Nhập mã nhóm
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          @for (chat of filteredConversations; track chat.id) {
+            <button
+              type="button"
+              class="conv-row"
+              [class.selected]="activeChat?.id === chat.id"
+              [attr.aria-current]="activeChat?.id === chat.id ? 'true' : null"
+              (click)="selectChat(chat)">
+              <div class="avatar-wrap">
+                <img
+                  [src]="chat.avatar"
+                  [alt]="chat.name"
+                  width="44"
+                  height="44"
+                  loading="lazy"
+                  decoding="async"
+                  class="avatar-md">
+                @if (chat.online && !chat.isGroup) {
+                  <span class="status-dot" [ngClass]="presenceDotClass(chat.online, chat.presenceStatus)" aria-hidden="true"></span>
+                }
+              </div>
+
+              <div class="conv-content">
+                <div class="conv-top-line">
+                  <div class="conv-title-wrap">
+                    @if (chat.isPinned) {
+                      <app-icon name="pin" [size]="13" class="accent-fg" />
+                    }
+                    @if (chat.isGroup && chat.groupVisibility === 'PRIVATE') {
+                      <app-icon name="lock" [size]="13" class="muted-fg" />
+                    }
+                    <span class="conv-name truncate">{{ chat.name }}</span>
+                    @if (chat.isGroup && (chat.pendingJoinRequestCount || 0) > 0) {
+                      <span class="tag-pill warning tabular-nums">{{ chat.pendingJoinRequestCount }} chờ duyệt</span>
+                    }
+                    @if (chat.isMuted) {
+                      <app-icon name="bell-off" [size]="13" class="muted-fg" />
+                    }
+                  </div>
+                  <span class="conv-time tabular-nums">{{ getLastMessage(chat)?.time || '' }}</span>
+                </div>
+
+                <div class="conv-bottom-line">
+                  <span class="conv-preview truncate" [class.unread]="chat.unreadCount > 0">
+                    @if (getLastMessage(chat); as lastMsg) {
+                      <span class="preview-sender">{{ lastMsg.sender === 'me' ? 'Bạn' : (lastMsg.senderName || chat.name) }}: </span>{{ lastMsg.text }}
+                    } @else {
+                      Bắt đầu cuộc trò chuyện
+                    }
+                  </span>
+                  @if (chat.unreadCount > 0) {
+                    <span class="unread-pill tabular-nums">{{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}</span>
+                  }
+                </div>
+              </div>
+            </button>
+          }
+        }
+      </div>
+    }
+
+    <!-- DANH SÁCH DANH BẠ & LỜI MỜI -->
+    @if (activeTab === 'contacts') {
+      <div class="list-scroll">
+        @if (receivedRequests.length > 0) {
+          <section class="panel-section" aria-label="Lời mời kết bạn nhận được">
+            <h2 class="section-title">Lời mời kết bạn ({{ receivedRequests.length }})</h2>
+            <div class="stack-sm">
+              @for (req of receivedRequests; track req.friendshipId) {
+                <div class="request-card">
+                  <div class="request-person">
+                    <img [src]="req.avatar" [alt]="req.fullName" width="36" height="36" loading="lazy" class="avatar-sm">
+                    <div class="min-w-0">
+                      <div class="item-title truncate">{{ req.fullName }}</div>
+                      <div class="item-meta truncate">&#64;{{ req.username }}</div>
+                    </div>
+                  </div>
+                  <div class="request-actions">
+                    <button type="button" class="ui-btn ui-btn-primary sm" (click)="acceptFriendRequestItem(req)">Chấp nhận</button>
+                    <button type="button" class="ui-btn ui-btn-secondary sm" (click)="rejectFriendRequestItem(req)">Từ chối</button>
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        @if (sentRequests.length > 0) {
+          <section class="panel-section" aria-label="Lời mời kết bạn đã gửi">
+            <h2 class="section-title">Đã gửi lời mời ({{ sentRequests.length }})</h2>
+            <div class="stack-sm">
+              @for (sent of sentRequests; track sent.friendshipId) {
+                <div class="request-card inline">
+                  <div class="request-person min-w-0">
+                    <img [src]="sent.avatar" [alt]="sent.fullName" width="34" height="34" loading="lazy" class="avatar-sm">
+                    <div class="min-w-0">
+                      <div class="item-title truncate">{{ sent.fullName }}</div>
+                      <div class="item-meta truncate">&#64;{{ sent.username }}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="ui-btn ui-btn-outline sm" (click)="cancelSentFriendRequestItem(sent)">
+                    Thu hồi
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        @if (filteredContacts.length === 0 && receivedRequests.length === 0 && sentRequests.length === 0) {
+          <div class="empty-state">
+            <div class="empty-icon"><app-icon name="users" [size]="22" /></div>
+            <h2 class="empty-title">Danh bạ chưa có liên hệ</h2>
+            <p class="empty-desc">Tìm kiếm bạn bè bằng tên hiển thị hoặc &#64;username để kết nối.</p>
+            <button type="button" class="ui-btn ui-btn-primary sm" (click)="openAddFriendModal()">
+              <app-icon name="user-plus" [size]="15" />
+              <span>Thêm bạn bè</span>
+            </button>
+          </div>
+        } @else {
+          @for (contact of filteredContacts; track contact.id) {
+            <div class="contact-item">
+              <button type="button" class="contact-main-btn" (click)="selectContact(contact)">
+                <div class="avatar-wrap">
+                  <img [src]="contact.avatar" [alt]="contact.name" width="40" height="40" loading="lazy" class="avatar-sm-lg">
+                  @if (contact.online) {
+                    <span class="status-dot" [ngClass]="presenceDotClass(contact.online, contact.presenceStatus)" aria-hidden="true"></span>
+                  }
+                </div>
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="item-title truncate">{{ contact.name }}</div>
+                  <div class="item-meta truncate">
+                    {{ contact.department }} · {{ formatPresenceStatus(contact.online, undefined, contact.presenceStatus) }}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="ui-icon-btn sm danger"
+                [attr.aria-label]="'Hủy kết bạn với ' + contact.name"
+                title="Hủy kết bạn"
+                (click)="unfriendContact(contact, $event)">
+                <app-icon name="user-minus" [size]="16" />
+              </button>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- THANH ĐIỀU HƯỚNG ĐÁY TRÊN DI ĐỘNG (< 768px) -->
+    <nav class="mobile-tabbar" aria-label="Điều hướng di động">
+      <button
+        type="button"
+        class="mobile-tab"
+        [class.active]="activeTab === 'messages' && !showProfileModal"
+        (click)="switchPrimaryTab('messages')">
+        <span class="mobile-tab-icon">
+          <app-icon name="message" [size]="20" />
+          @if (totalUnreadCount > 0) {
+            <span class="badge-count tabular-nums">{{ totalUnreadCount > 99 ? '99+' : totalUnreadCount }}</span>
+          }
+        </span>
+        <span>Tin nhắn</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-tab"
+        [class.active]="activeTab === 'contacts' && !showProfileModal"
+        (click)="switchPrimaryTab('contacts')">
+        <span class="mobile-tab-icon">
+          <app-icon name="users" [size]="20" />
+          @if (receivedRequests.length > 0) {
+            <span class="badge-count tabular-nums">{{ receivedRequests.length }}</span>
+          }
+        </span>
+        <span>Danh bạ</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-tab"
+        [class.active]="showProfileModal"
+        (click)="openProfileModal()">
+        <span class="mobile-tab-icon">
+          <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" width="22" height="22" class="mobile-tab-avatar">
+        </span>
+        <span>Hồ sơ</span>
+      </button>
+    </nav>
   </aside>
 
   <!-- ======================================================== -->
-  <!-- CỘT 2: DANH SÁCH HỘI THOẠI / DANH BẠ (PRIMARY PANE)       -->
+  <!-- CỘT 3: KHUNG TRÒ CHUYỆN CHÍNH (MAIN CONVERSATION STAGE)   -->
   <!-- ======================================================== -->
-  <section class="primary-list-pane">
-    <!-- Native Top Bar (Large Title feel on Mobile + Clean Toolbar) -->
-    <header class="pane-topbar">
-      <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-        <div class="d-flex align-items-center gap-2 min-w-0">
-          <img src="/logo.svg" alt="Chat BLN" class="mobile-brand-mark d-md-none">
-          <h1 class="pane-large-title mb-0 text-truncate">
-            {{ activeTab === 'messages' ? 'Tin nhắn' : 'Danh bạ' }}
-          </h1>
-        </div>
-
-        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+  <main id="chat-main-stage" class="chat-stage" tabindex="-1">
+    @if (activeChat; as chat) {
+      <header class="stage-header">
+        <div class="stage-identity">
           <button
             type="button"
-            class="sys-icon-btn d-md-none"
-            (click)="toggleTheme()"
-            [attr.aria-label]="isDarkMode ? 'Giao diện Sáng' : 'Giao diện Tối'">
-            <i class="bi" [class.bi-sun-fill]="isDarkMode" [class.bi-moon-stars-fill]="!isDarkMode"></i>
-          </button>
-          <button type="button" class="sys-icon-btn" title="Tham gia nhóm bằng link / mã mời" (click)="openJoinGroupModalWithCode('')">
-            <i class="bi bi-link-45deg"></i>
-          </button>
-          <button type="button" class="sys-icon-btn" title="Thêm bạn bè" (click)="openAddFriendModal()">
-            <i class="bi bi-person-plus"></i>
-          </button>
-          <button type="button" class="sys-icon-btn accent" title="Tin nhắn mới" (click)="startNewMessage()">
-            <i class="bi bi-pencil-square"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- Apple/Material Search Field -->
-      <div class="sys-search-bar">
-        <i class="bi bi-search sys-search-icon"></i>
-        <input
-          #sidebarSearchInput
-          type="search"
-          class="sys-search-input"
-          [placeholder]="activeTab === 'messages' ? 'Tìm kiếm cuộc trò chuyện...' : 'Tìm tên hoặc @username...'"
-          [(ngModel)]="searchTerm">
-        <button *ngIf="searchTerm" type="button" class="sys-search-clear" (click)="searchTerm = ''" aria-label="Xóa">
-          <i class="bi bi-x-circle-fill"></i>
-        </button>
-      </div>
-    </header>
-
-    <!-- DANH SÁCH TIN NHẮN -->
-    <div *ngIf="activeTab === 'messages'" class="pane-scroll">
-      <div *ngIf="filteredConversations.length === 0" class="sys-empty-box">
-        <div class="sys-empty-icon"><i class="bi bi-chat-dots"></i></div>
-        <p class="sys-empty-title">Chưa có cuộc trò chuyện</p>
-        <p class="sys-empty-desc">Kết bạn và bắt đầu nhắn tin theo thời gian thực.</p>
-        <button type="button" class="sys-chip-btn" (click)="switchPrimaryTab('contacts')">
-          Mở Danh bạ
-        </button>
-      </div>
-
-      <div
-        *ngFor="let chat of filteredConversations"
-        class="list-cell"
-        [class.selected]="activeChat?.id === chat.id"
-        (click)="selectChat(chat)">
-
-        <div class="cell-avatar-wrap">
-          <img [src]="chat.avatar" [alt]="chat.name" class="cell-avatar">
-          <span *ngIf="chat.online && !chat.isGroup" class="presence-dot" [ngClass]="presenceDotClass(chat.online, chat.presenceStatus)"></span>
-        </div>
-
-        <div class="cell-body min-w-0">
-          <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
-            <div class="d-flex align-items-center gap-1 min-w-0">
-              <i *ngIf="chat.isPinned" class="bi bi-pin-angle-fill accent-icon small flex-shrink-0"></i>
-              <i *ngIf="chat.isGroup && chat.groupVisibility === 'PRIVATE'" class="bi bi-shield-lock muted-icon small flex-shrink-0" title="Nhóm riêng tư"></i>
-              <span class="cell-title text-truncate">{{ chat.name }}</span>
-              <span *ngIf="chat.targetUsername" class="cell-handle flex-shrink-0">&#64;{{ chat.targetUsername }}</span>
-              <span *ngIf="chat.isGroup && (chat.pendingJoinRequestCount || 0) > 0" class="pending-join-pill tabular-nums flex-shrink-0" title="Yêu cầu tham gia chờ duyệt">
-                {{ chat.pendingJoinRequestCount }} chờ duyệt
-              </span>
-              <i *ngIf="chat.isMuted" class="bi bi-bell-slash-fill muted-icon small flex-shrink-0"></i>
-            </div>
-            <span class="cell-time tabular-nums flex-shrink-0">
-              {{ getLastMessage(chat)?.time || '' }}
-            </span>
-          </div>
-
-          <div class="d-flex justify-content-between align-items-center gap-2">
-            <p class="cell-subtitle text-truncate mb-0" [class.unread]="chat.unreadCount > 0">
-              <ng-container *ngIf="getLastMessage(chat) as lastMsg; else noMsgYet">
-                <span class="sender-prefix">{{ lastMsg.sender === 'me' ? 'Bạn' : (lastMsg.senderName || chat.name) }}: </span>{{ lastMsg.text }}
-              </ng-container>
-              <ng-template #noMsgYet>Bắt đầu cuộc trò chuyện</ng-template>
-            </p>
-            <span *ngIf="chat.unreadCount > 0" class="unread-counter tabular-nums">
-              {{ chat.unreadCount }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- DANH SÁCH DANH BẠ -->
-    <div *ngIf="activeTab === 'contacts'" class="pane-scroll">
-      <div *ngIf="receivedRequests.length > 0" class="inset-group mb-3">
-        <div class="inset-group-header">
-          Lời mời kết bạn ({{ receivedRequests.length }})
-        </div>
-        <div *ngFor="let req of receivedRequests" class="request-item">
-          <div class="d-flex align-items-center gap-2 mb-2">
-            <img [src]="req.avatar" [alt]="req.fullName" class="cell-avatar-sm">
-            <div class="min-w-0 flex-grow-1">
-              <div class="cell-title text-truncate">{{ req.fullName }}</div>
-              <div class="cell-handle text-truncate">&#64;{{ req.username }}</div>
-            </div>
-          </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="sys-pill-btn primary flex-grow-1" (click)="acceptFriendRequestItem(req)">Chấp nhận</button>
-            <button type="button" class="sys-pill-btn secondary flex-grow-1" (click)="rejectFriendRequestItem(req)">Từ chối</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="sentRequests.length > 0" class="inset-group mb-3">
-        <div class="inset-group-header">
-          Đã gửi lời mời ({{ sentRequests.length }})
-        </div>
-        <div *ngFor="let sent of sentRequests" class="request-item">
-          <div class="d-flex align-items-center justify-content-between gap-2">
-            <div class="d-flex align-items-center gap-2 min-w-0">
-              <img [src]="sent.avatar" [alt]="sent.fullName" class="cell-avatar-sm">
-              <div class="min-w-0">
-                <div class="cell-title text-truncate">{{ sent.fullName }}</div>
-                <div class="cell-handle text-truncate">&#64;{{ sent.username }}</div>
-              </div>
-            </div>
-            <button type="button" class="sys-pill-btn secondary sm flex-shrink-0" (click)="cancelSentFriendRequestItem(sent)">
-              Thu hồi
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="filteredContacts.length === 0 && searchableNewUsers.length === 0 && receivedRequests.length === 0 && sentRequests.length === 0" class="sys-empty-box">
-        <div class="sys-empty-icon"><i class="bi bi-people"></i></div>
-        <p class="sys-empty-title">Danh bạ trống</p>
-        <p class="sys-empty-desc">Tìm bạn bè qua tên hoặc &#64;username để kết nối.</p>
-        <button type="button" class="sys-chip-btn" (click)="openAddFriendModal()">
-          <i class="bi bi-person-plus me-1"></i>Thêm bạn bè
-        </button>
-      </div>
-
-      <div
-        *ngFor="let contact of filteredContacts"
-        class="list-cell"
-        (click)="selectContact(contact)">
-        <div class="cell-avatar-wrap">
-          <img [src]="contact.avatar" [alt]="contact.name" class="cell-avatar">
-          <span *ngIf="contact.online" class="presence-dot" [ngClass]="presenceDotClass(contact.online, contact.presenceStatus)"></span>
-        </div>
-        <div class="cell-body min-w-0">
-          <div class="cell-title text-truncate">{{ contact.name }}</div>
-          <div class="cell-subtitle text-truncate">{{ contact.department }} • {{ formatPresenceStatus(contact.online, undefined, contact.presenceStatus) }}<ng-container *ngIf="contact.phone"> • {{ contact.phone }}</ng-container></div>
-        </div>
-        <div class="d-flex align-items-center gap-1 flex-shrink-0">
-          <button type="button" class="sys-chip-btn sm" (click)="selectContact(contact); $event.stopPropagation()">
-            Nhắn tin
-          </button>
-          <button
-            type="button"
-            class="sys-icon-btn sm danger-icon-btn"
-            title="Hủy kết bạn"
-            aria-label="Hủy kết bạn"
-            (click)="unfriendContact(contact, $event)">
-            <i class="bi bi-person-dash"></i>
-          </button>
-        </div>
-      </div>
-
-      <ng-container *ngIf="searchableNewUsers.length > 0">
-        <div class="section-caption px-3 pt-3 pb-1">Kết quả tìm kiếm</div>
-        <div *ngFor="let user of searchableNewUsers" class="list-cell">
-          <img [src]="user.avatar" [alt]="user.name" class="cell-avatar flex-shrink-0">
-          <div class="cell-body min-w-0">
-            <div class="cell-title text-truncate">{{ user.name }}</div>
-            <div class="cell-subtitle text-truncate">{{ user.department }}</div>
-          </div>
-          <button type="button" class="sys-pill-btn primary sm flex-shrink-0" (click)="addFriend(user)">
-            Kết bạn
-          </button>
-        </div>
-      </ng-container>
-    </div>
-
-    <!-- ====================================================== -->
-    <!-- MOBILE BOTTOM TAB BAR (iOS TabView / Android M3 Bar)   -->
-    <!-- ====================================================== -->
-    <nav class="mobile-tabbar d-md-none" aria-label="Điều hướng di động">
-      <button
-        type="button"
-        class="tabbar-item"
-        [class.active]="activeTab === 'messages' && !showProfileModal"
-        (click)="switchPrimaryTab('messages')">
-        <span class="tabbar-icon-wrap">
-          <i class="bi" [class.bi-chat-fill]="activeTab === 'messages'" [class.bi-chat]="activeTab !== 'messages'"></i>
-          <span *ngIf="totalUnreadCount > 0" class="sys-badge tabular-nums">{{ totalUnreadCount > 99 ? '99+' : totalUnreadCount }}</span>
-        </span>
-        <span class="tabbar-label">Tin nhắn</span>
-      </button>
-
-      <button
-        type="button"
-        class="tabbar-item"
-        [class.active]="activeTab === 'contacts' && !showProfileModal"
-        (click)="switchPrimaryTab('contacts')">
-        <span class="tabbar-icon-wrap">
-          <i class="bi" [class.bi-people-fill]="activeTab === 'contacts'" [class.bi-people]="activeTab !== 'contacts'"></i>
-          <span *ngIf="receivedRequests.length > 0" class="sys-badge tabular-nums">{{ receivedRequests.length }}</span>
-        </span>
-        <span class="tabbar-label">Danh bạ</span>
-      </button>
-
-      <button
-        type="button"
-        class="tabbar-item"
-        [class.active]="showProfileModal"
-        (click)="openProfileModal()">
-        <span class="tabbar-icon-wrap">
-          <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="tabbar-avatar">
-        </span>
-        <span class="tabbar-label">Cá nhân</span>
-      </button>
-    </nav>
-  </section>
-
-  <!-- ======================================================== -->
-  <!-- CỘT 3: KHUNG CHAT CHI TIẾT (DETAIL STACK)                 -->
-  <!-- ======================================================== -->
-  <main class="detail-chat-pane">
-    <ng-container *ngIf="activeChat; else noChatSelected">
-
-      <!-- Translucent Navigation Bar -->
-      <header class="detail-navbar">
-        <div class="d-flex align-items-center min-w-0 flex-grow-1 gap-1">
-          <!-- Back Chevron on Mobile (< 768px) -->
-          <button
-            type="button"
-            class="sys-icon-btn back-btn d-md-none flex-shrink-0"
+            class="ui-icon-btn mobile-back-btn"
             (click)="backToMobileList()"
             aria-label="Quay lại danh sách">
-            <i class="bi bi-chevron-left"></i>
+            <app-icon name="chevron-left" [size]="20" />
           </button>
 
-          <div class="d-flex align-items-center min-w-0 flex-grow-1 gap-2 cursor-pointer py-1" (click)="toggleFriendDetails()">
-            <div class="cell-avatar-wrap sm flex-shrink-0">
-              <img [src]="activeChat.avatar" [alt]="activeChat.name" class="cell-avatar-sm">
-              <span *ngIf="activeChat.online && !activeChat.isGroup" class="presence-dot sm" [ngClass]="presenceDotClass(activeChat.online, activeChat.presenceStatus)"></span>
+          <button
+            type="button"
+            class="identity-trigger"
+            (click)="toggleFriendDetails()"
+            [attr.aria-expanded]="showFriendDetails"
+            aria-label="Mở thông tin hội thoại">
+            <div class="avatar-wrap">
+              <img [src]="chat.avatar" [alt]="chat.name" width="38" height="38" class="avatar-sm">
+              @if (chat.online && !chat.isGroup) {
+                <span class="status-dot sm" [ngClass]="presenceDotClass(chat.online, chat.presenceStatus)" aria-hidden="true"></span>
+              }
             </div>
-            <div class="min-w-0 flex-grow-1">
-              <div class="d-flex align-items-center gap-1 min-w-0">
-                <span class="detail-title text-truncate">{{ activeChat.name }}</span>
-                <span *ngIf="activeChat.targetUsername" class="cell-handle d-none d-sm-inline flex-shrink-0">&#64;{{ activeChat.targetUsername }}</span>
+            <div class="min-w-0 text-left">
+              <div class="stage-title-row">
+                <h2 class="stage-title truncate">{{ chat.name }}</h2>
+                @if (chat.targetUsername) {
+                  <span class="handle-tag hide-xs">&#64;{{ chat.targetUsername }}</span>
+                }
+                @if (chat.isGroup) {
+                  <span class="tag-pill" [class.warning]="chat.groupVisibility === 'PRIVATE'">
+                    {{ chat.groupVisibility === 'PRIVATE' ? 'Riêng tư' : 'Công khai' }}
+                  </span>
+                }
               </div>
-              <div class="detail-status text-truncate" [class.online]="activeChat.online">
-                {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
+              <div class="stage-subtitle truncate" [class.online]="chat.online && !chat.isGroup">
+                {{ chat.statusText || (chat.online ? 'Trực tuyến' : 'Ngoại tuyến') }}
               </div>
             </div>
-          </div>
+          </button>
         </div>
 
-        <div class="d-flex align-items-center gap-1 flex-shrink-0">
-          <button type="button" class="sys-icon-btn" title="Gọi thoại" (click)="startVoiceCall()">
-            <i class="bi bi-telephone"></i>
+        <div class="stage-toolbar">
+          @if (chat.isGroup && chat.inviteCode) {
+            <button
+              type="button"
+              class="ui-icon-btn"
+              title="Sao chép liên kết mời nhóm"
+              aria-label="Sao chép liên kết mời nhóm"
+              (click)="copyGroupShareLink(chat)">
+              <app-icon name="link" [size]="18" />
+            </button>
+          }
+          <button
+            type="button"
+            class="ui-icon-btn"
+            [class.active]="isMessageSelectionMode"
+            title="Chọn nhiều tin nhắn"
+            aria-label="Chế độ chọn tin nhắn"
+            [attr.aria-pressed]="isMessageSelectionMode"
+            (click)="toggleMessageSelectionMode()">
+            <app-icon name="check-square" [size]="18" />
           </button>
-          <button type="button" class="sys-icon-btn" title="Gọi video" (click)="startVideoCall()">
-            <i class="bi bi-camera-video"></i>
+          <button
+            type="button"
+            class="ui-icon-btn"
+            [class.active]="showInChatSearch"
+            title="Tìm trong hội thoại"
+            aria-label="Tìm tin nhắn trong hội thoại"
+            [attr.aria-pressed]="showInChatSearch"
+            (click)="toggleInChatSearch()">
+            <app-icon name="search" [size]="18" />
           </button>
-          <button type="button" class="sys-icon-btn" [class.active]="isMessageSelectionMode" title="Chọn nhiều tin nhắn để xóa" (click)="toggleMessageSelectionMode()">
-            <i class="bi bi-check2-square"></i>
-          </button>
-          <button type="button" class="sys-icon-btn" [class.active]="showInChatSearch" title="Tìm tin nhắn" (click)="toggleInChatSearch()">
-            <i class="bi bi-search"></i>
-          </button>
-          <button type="button" class="sys-icon-btn position-relative" [class.active]="showFriendDetails" title="Thông tin hội thoại" (click)="toggleFriendDetails()">
-            <i class="bi bi-info-circle"></i>
-            <span *ngIf="activeChat.isGroup && (activeChat.pendingJoinRequestCount || 0) > 0" class="info-pending-dot tabular-nums">
-              {{ activeChat.pendingJoinRequestCount }}
-            </span>
+          <button
+            type="button"
+            class="ui-icon-btn"
+            [class.active]="showFriendDetails"
+            title="Thông tin hội thoại"
+            aria-label="Đóng hoặc mở bảng thông tin chi tiết"
+            [attr.aria-expanded]="showFriendDetails"
+            (click)="toggleFriendDetails()">
+            <app-icon name="info" [size]="18" />
+            @if (chat.isGroup && (chat.pendingJoinRequestCount || 0) > 0) {
+              <span class="badge-dot tabular-nums">{{ chat.pendingJoinRequestCount }}</span>
+            }
           </button>
         </div>
       </header>
 
-      <!-- Thanh thao tác khi chọn nhiều dòng tin nhắn -->
-      <div *ngIf="isMessageSelectionMode" class="msg-selection-strip">
-        <div class="d-flex align-items-center gap-2 min-w-0">
-          <button type="button" class="sys-chip-btn sm" (click)="selectAllVisibleMessages()">
-            {{ selectableRealMessages.length > 0 && selectedMessageIds.size === selectableRealMessages.length ? 'Bỏ chọn hết' : 'Chọn tất cả' }}
-          </button>
-          <span class="small fw-semibold tabular-nums text-truncate">
-            Đã chọn {{ selectedMessageIds.size }} tin nhắn
-          </span>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <button
-            type="button"
-            class="sys-pill-btn danger sm"
-            [disabled]="selectedMessageIds.size === 0"
-            (click)="promptDeleteSelectedMessages()">
-            <i class="bi bi-trash3 me-1"></i>Xóa ({{ selectedMessageIds.size }})
-          </button>
-          <button type="button" class="sys-chip-btn sm" (click)="exitMessageSelectionMode()">Hủy</button>
-        </div>
-      </div>
-
-      <!-- Thanh tìm kiếm trong cuộc hội thoại -->
-      <div *ngIf="showInChatSearch" class="inchat-search-strip">
-        <i class="bi bi-search sys-search-icon static"></i>
-        <input
-          #inChatSearchInput
-          type="search"
-          class="inchat-search-field"
-          placeholder="Tìm trong hội thoại..."
-          [(ngModel)]="inChatSearchTerm">
-        <span *ngIf="inChatSearchTerm.trim()" class="cell-time tabular-nums text-nowrap">
-          {{ visibleMessages.length }} kết quả
-        </span>
-        <button type="button" class="sys-chip-btn sm" (click)="toggleInChatSearch()">Xong</button>
-      </div>
-
-      <!-- Luồng tin nhắn -->
-      <section #chatScrollContainer class="messages-viewport">
-        <div *ngIf="visibleMessages.length > 0" class="d-flex justify-content-center my-2">
-          <span class="day-pill">Cuộc trò chuyện</span>
-        </div>
-
-        <div *ngIf="showInChatSearch && inChatSearchTerm.trim() && visibleMessages.length === 0" class="text-center py-4 small muted-text">
-          Không tìm thấy tin nhắn khớp "{{ inChatSearchTerm }}".
-        </div>
-
-        <div *ngIf="!showInChatSearch && visibleMessages.length === 0" class="sys-empty-box py-5">
-          <img [src]="activeChat.avatar" [alt]="activeChat.name" class="cell-avatar mb-2">
-          <p class="sys-empty-title mb-1">{{ activeChat.name }}</p>
-          <p class="sys-empty-desc mb-0">Gửi lời chào để bắt đầu trò chuyện.</p>
-        </div>
-
-        <div
-          *ngFor="let message of visibleMessages"
-          class="msg-row"
-          [class.mine]="message.sender === 'me'"
-          [class.theirs]="message.sender === 'other'"
-          [class.selectable]="isMessageSelectionMode && message.id > 0"
-          [class.selected]="isMessageSelected(message.id)"
-          (click)="isMessageSelectionMode && message.id > 0 ? toggleMessageSelected(message, $event) : null">
-
-          <button
-            *ngIf="isMessageSelectionMode && message.id > 0"
-            type="button"
-            class="msg-select-check"
-            [class.checked]="isMessageSelected(message.id)"
-            (click)="toggleMessageSelected(message, $event)"
-            aria-label="Chọn dòng tin nhắn">
-            <i class="bi" [ngClass]="isMessageSelected(message.id) ? 'bi-check-circle-fill' : 'bi-circle'"></i>
-          </button>
-
-          <img
-            *ngIf="message.sender === 'other'"
-            [src]="message.senderAvatar || activeChat.avatar"
-            [alt]="message.senderName || activeChat.name"
-            class="msg-avatar">
-
-          <div class="msg-stack">
-            <div *ngIf="message.sender === 'other'" class="msg-author">
-              {{ message.senderName || activeChat.name }}
-            </div>
-
-            <div class="msg-bubble-line" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
-              <!-- Cụm nút xóa đơn / chọn nhiều cho tin nhắn của tôi (bên trái bong bóng) -->
-              <div *ngIf="!isMessageSelectionMode && message.id > 0 && message.sender === 'me'" class="msg-hover-actions">
-                <button type="button" class="msg-action-btn" title="Chọn nhiều tin nhắn" (click)="toggleMessageSelectionMode(message.id)">
-                  <i class="bi bi-check2-square"></i>
-                </button>
-                <button type="button" class="msg-action-btn danger" title="Xóa dòng tin nhắn này" (click)="promptDeleteSingleMessage(message, $event)">
-                  <i class="bi bi-trash3"></i>
-                </button>
-              </div>
-
-              <div class="msg-bubble" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
-              <!-- Ảnh đính kèm -->
-              <img
-                *ngIf="message.imageUrl"
-                [src]="message.imageUrl"
-                alt="Hình ảnh"
-                class="msg-media-img cursor-pointer"
-                (click)="openLightbox(message.imageUrl, 'IMAGE')">
-
-              <!-- Video đính kèm -->
-              <video
-                *ngIf="message.videoUrl"
-                [src]="message.videoUrl"
-                controls
-                playsinline
-                preload="metadata"
-                class="msg-media-video">
-              </video>
-
-              <!-- Tệp đính kèm -->
-              <div *ngIf="message.file" class="msg-file-card">
-                <span class="msg-file-icon"><i class="bi bi-file-earmark-arrow-down-fill"></i></span>
-                <div class="min-w-0 flex-grow-1">
-                  <div class="small fw-semibold text-truncate">{{ message.file.name }}</div>
-                  <div class="extra-small opacity-75 tabular-nums">{{ message.file.size }}</div>
-                </div>
-                <button type="button" class="sys-icon-btn sm" (click)="downloadSharedFile(message.file)" title="Tải xuống">
-                  <i class="bi bi-download"></i>
-                </button>
-              </div>
-
-              <!-- Nội dung văn bản & tự nhận diện Link -->
-              <div *ngIf="!message.imageUrl && !message.videoUrl && !message.file" class="msg-text-body">
-                <ng-container *ngFor="let seg of parseMessageSegments(message.text)">
-                  <a
-                    *ngIf="seg.isLink"
-                    [href]="seg.href"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="msg-inline-link"
-                    (click)="handleMessageLinkClick(seg.href, $event)">{{ seg.content }}</a>
-                  <span *ngIf="!seg.isLink">{{ seg.content }}</span>
-                </ng-container>
-              </div>
-
-              <!-- Thẻ xem trước liên kết (Link Preview Card) -->
-              <a
-                *ngIf="message.linkUrl"
-                [href]="message.linkUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="msg-link-card"
-                (click)="handleMessageLinkClick(message.linkUrl, $event)">
-                <span class="msg-link-badge"><i class="bi bi-globe2"></i></span>
-                <span class="min-w-0 flex-grow-1">
-                  <span class="msg-link-domain text-truncate d-block">{{ message.linkHost || message.linkUrl }}</span>
-                  <span class="msg-link-url text-truncate d-block">{{ message.linkUrl }}</span>
-                </span>
-                <i class="bi bi-box-arrow-up-right flex-shrink-0"></i>
-              </a>
-              </div>
-
-              <!-- Cụm nút xóa đơn / chọn nhiều cho tin nhắn đối phương (bên phải bong bóng) -->
-              <div *ngIf="!isMessageSelectionMode && message.id > 0 && message.sender === 'other'" class="msg-hover-actions">
-                <button type="button" class="msg-action-btn danger" title="Xóa dòng tin nhắn này" (click)="promptDeleteSingleMessage(message, $event)">
-                  <i class="bi bi-trash3"></i>
-                </button>
-                <button type="button" class="msg-action-btn" title="Chọn nhiều tin nhắn" (click)="toggleMessageSelectionMode(message.id)">
-                  <i class="bi bi-check2-square"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="msg-meta tabular-nums">
-              <span>{{ message.time }}</span>
-              <i *ngIf="message.sender === 'me'" class="bi bi-check2-all accent-icon" title="Đã gửi"></i>
-            </div>
+      <!-- Thanh thao tác chọn nhiều dòng tin nhắn -->
+      @if (isMessageSelectionMode) {
+        <div class="sub-bar" role="region" aria-label="Công cụ xóa tin nhắn đã chọn">
+          <div class="sub-bar-left">
+            <button type="button" class="ui-btn ui-btn-secondary sm" (click)="selectAllVisibleMessages()">
+              {{ selectableRealMessages.length > 0 && selectedMessageIds.size === selectableRealMessages.length ? 'Bỏ chọn hết' : 'Chọn tất cả' }}
+            </button>
+            <span class="sub-bar-count tabular-nums">Đã chọn {{ selectedMessageIds.size }} tin nhắn</span>
+          </div>
+          <div class="sub-bar-right">
+            <button
+              type="button"
+              class="ui-btn ui-btn-danger sm"
+              [disabled]="selectedMessageIds.size === 0"
+              (click)="promptDeleteSelectedMessages()">
+              <app-icon name="trash" [size]="14" />
+              <span>Xóa ({{ selectedMessageIds.size }})</span>
+            </button>
+            <button type="button" class="ui-btn ui-btn-outline sm" (click)="exitMessageSelectionMode()">Hủy</button>
           </div>
         </div>
+      }
+
+      <!-- Thanh tìm kiếm trong cuộc hội thoại -->
+      @if (showInChatSearch) {
+        <div class="sub-bar search-bar-inline">
+          <label for="inchat-search-input" class="sr-only">Tìm nội dung tin nhắn</label>
+          <app-icon name="search" [size]="15" class="muted-fg" />
+          <input
+            #inChatSearchInput
+            id="inchat-search-input"
+            type="search"
+            class="inline-search-input"
+            placeholder="Nhập từ khóa cần tìm trong cuộc trò chuyện..."
+            [(ngModel)]="inChatSearchTerm">
+          @if (inChatSearchTerm.trim()) {
+            <span class="item-meta tabular-nums">{{ visibleMessages.length }} kết quả</span>
+          }
+          <button type="button" class="ui-btn ui-btn-secondary sm" (click)="toggleInChatSearch()">Đóng</button>
+        </div>
+      }
+
+      <!-- Vùng hiển thị tin nhắn -->
+      <section #chatScrollContainer class="messages-stream" aria-label="Lịch sử tin nhắn">
+        @if (isLoadingMessages && visibleMessages.length === 0) {
+          <div class="messages-loading" aria-busy="true">
+            <span class="ui-spinner" aria-hidden="true"></span>
+            <span>Đang tải tin nhắn...</span>
+          </div>
+        } @else if (showInChatSearch && inChatSearchTerm.trim() && visibleMessages.length === 0) {
+          <div class="empty-state compact">
+            <p class="empty-desc">Không có tin nhắn nào khớp với "{{ inChatSearchTerm }}".</p>
+          </div>
+        } @else if (!showInChatSearch && visibleMessages.length === 0) {
+          <div class="empty-state compact">
+            <img [src]="chat.avatar" [alt]="chat.name" width="52" height="52" class="avatar-lg">
+            <h3 class="empty-title">{{ chat.name }}</h3>
+            <p class="empty-desc">Gửi tin nhắn đầu tiên để bắt đầu trao đổi.</p>
+          </div>
+        } @else {
+          @for (message of visibleMessages; track message.id; let idx = $index) {
+            <article
+              class="msg-item"
+              [class.mine]="message.sender === 'me'"
+              [class.theirs]="message.sender === 'other'"
+              [class.grouped]="isGroupedWithPrev(idx, visibleMessages)"
+              [class.selectable]="isMessageSelectionMode && message.id > 0"
+              [class.selected]="isMessageSelected(message.id)"
+              (click)="isMessageSelectionMode && message.id > 0 ? toggleMessageSelected(message, $event) : null">
+
+              @if (isMessageSelectionMode && message.id > 0) {
+                <button
+                  type="button"
+                  class="msg-check-btn"
+                  [class.checked]="isMessageSelected(message.id)"
+                  (click)="toggleMessageSelected(message, $event)"
+                  [attr.aria-label]="isMessageSelected(message.id) ? 'Bỏ chọn tin nhắn' : 'Chọn tin nhắn'"
+                  [attr.aria-pressed]="isMessageSelected(message.id)">
+                  <app-icon [name]="isMessageSelected(message.id) ? 'check-square' : 'square'" [size]="18" />
+                </button>
+              }
+
+              @if (message.sender === 'other') {
+                <div class="msg-avatar-slot">
+                  @if (!isGroupedWithPrev(idx, visibleMessages)) {
+                    <img
+                      [src]="message.senderAvatar || chat.avatar"
+                      [alt]="message.senderName || chat.name"
+                      width="28"
+                      height="28"
+                      loading="lazy"
+                      class="avatar-xs">
+                  }
+                </div>
+              }
+
+              <div class="msg-column">
+                @if (message.sender === 'other' && !isGroupedWithPrev(idx, visibleMessages)) {
+                  <span class="msg-sender-name">{{ message.senderName || chat.name }}</span>
+                }
+
+                <div class="msg-line" [class.mine]="message.sender === 'me'">
+                  @if (!isMessageSelectionMode && message.id > 0 && message.sender === 'me') {
+                    <div class="msg-actions">
+                      <button
+                        type="button"
+                        class="msg-mini-btn"
+                        title="Chọn nhiều tin nhắn"
+                        aria-label="Chọn nhiều tin nhắn"
+                        (click)="toggleMessageSelectionMode(message.id)">
+                        <app-icon name="check-square" [size]="14" />
+                      </button>
+                      <button
+                        type="button"
+                        class="msg-mini-btn danger"
+                        title="Xóa tin nhắn"
+                        aria-label="Xóa tin nhắn này"
+                        (click)="promptDeleteSingleMessage(message, $event)">
+                        <app-icon name="trash" [size]="14" />
+                      </button>
+                    </div>
+                  }
+
+                  <div class="msg-bubble" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
+                    @if (message.imageUrl) {
+                      <button
+                        type="button"
+                        class="media-thumb-btn"
+                        (click)="openLightbox(message.imageUrl, 'IMAGE')"
+                        aria-label="Phóng to hình ảnh đính kèm">
+                        <img
+                          [src]="message.imageUrl"
+                          alt="Hình ảnh đính kèm"
+                          loading="lazy"
+                          decoding="async"
+                          class="msg-image">
+                      </button>
+                    }
+
+                    @if (message.videoUrl) {
+                      <video
+                        [src]="message.videoUrl"
+                        controls
+                        playsinline
+                        preload="metadata"
+                        class="msg-video">
+                      </video>
+                    }
+
+                    @if (message.file) {
+                      <div class="msg-file">
+                        <span class="msg-file-badge"><app-icon name="file" [size]="18" /></span>
+                        <div class="min-w-0 flex-1">
+                          <div class="msg-file-name truncate">{{ message.file.name }}</div>
+                          <div class="msg-file-size mono-text tabular-nums">{{ message.file.size }}</div>
+                        </div>
+                        <button
+                          type="button"
+                          class="ui-icon-btn sm"
+                          (click)="downloadSharedFile(message.file)"
+                          [attr.aria-label]="'Tải xuống ' + message.file.name"
+                          title="Tải xuống">
+                          <app-icon name="download" [size]="16" />
+                        </button>
+                      </div>
+                    }
+
+                    @if (!message.imageUrl && !message.videoUrl && !message.file) {
+                      <div class="msg-text">
+                        @for (seg of parseMessageSegments(message.text); track $index) {
+                          @if (seg.isLink) {
+                            <a
+                              [href]="seg.href"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="msg-link"
+                              (click)="handleMessageLinkClick(seg.href, $event)">{{ seg.content }}</a>
+                          } @else {
+                            <span>{{ seg.content }}</span>
+                          }
+                        }
+                      </div>
+                    }
+
+                    @if (message.linkUrl) {
+                      <a
+                        [href]="message.linkUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="link-card"
+                        (click)="handleMessageLinkClick(message.linkUrl, $event)">
+                        <span class="link-card-icon"><app-icon name="globe" [size]="16" /></span>
+                        <span class="min-w-0 flex-1">
+                          <span class="link-card-host truncate">{{ message.linkHost || message.linkUrl }}</span>
+                          <span class="link-card-url truncate">{{ message.linkUrl }}</span>
+                        </span>
+                        <app-icon name="external-link" [size]="14" />
+                      </a>
+                    }
+                  </div>
+
+                  @if (!isMessageSelectionMode && message.id > 0 && message.sender === 'other') {
+                    <div class="msg-actions">
+                      <button
+                        type="button"
+                        class="msg-mini-btn danger"
+                        title="Xóa tin nhắn"
+                        aria-label="Xóa tin nhắn này"
+                        (click)="promptDeleteSingleMessage(message, $event)">
+                        <app-icon name="trash" [size]="14" />
+                      </button>
+                      <button
+                        type="button"
+                        class="msg-mini-btn"
+                        title="Chọn nhiều tin nhắn"
+                        aria-label="Chọn nhiều tin nhắn"
+                        (click)="toggleMessageSelectionMode(message.id)">
+                        <app-icon name="check-square" [size]="14" />
+                      </button>
+                    </div>
+                  }
+                </div>
+
+                <div class="msg-meta tabular-nums">
+                  <span>{{ message.time }}</span>
+                  @if (message.sender === 'me' && message.id > 0) {
+                    <app-icon name="check-double" [size]="13" class="accent-fg" />
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        }
       </section>
 
-      <!-- Trạng thái chưa kết bạn / đã hủy kết bạn trong hội thoại 1-1 -->
-      <div *ngIf="isUnfriendedPrivateChat(activeChat)" class="unfriended-strip">
-        <div class="d-flex align-items-center gap-2 min-w-0">
-          <i class="bi bi-person-exclamation flex-shrink-0"></i>
-          <span class="small">Hai bạn hiện không còn là bạn bè. Kết bạn lại để tiếp tục gửi tin nhắn.</span>
+      <!-- Cảnh báo chưa kết bạn ở hội thoại 1-1 -->
+      @if (isUnfriendedPrivateChat(chat)) {
+        <div class="notice-strip" role="status">
+          <div class="notice-text">
+            <app-icon name="alert-circle" [size]="16" />
+            <span>Hai bạn hiện không còn là bạn bè. Kết bạn lại để tiếp tục gửi tin nhắn.</span>
+          </div>
+          @if (chat.friendshipStatus !== 'PENDING') {
+            <button
+              type="button"
+              class="ui-btn ui-btn-primary sm"
+              (click)="sendFriendRequestFromChat(chat.targetUserId, chat.name)">
+              Kết bạn lại
+            </button>
+          } @else {
+            <span class="tag-pill">Đã gửi lời mời</span>
+          }
         </div>
-        <button
-          *ngIf="activeChat.friendshipStatus !== 'PENDING'"
-          type="button"
-          class="sys-pill-btn primary sm flex-shrink-0"
-          (click)="sendFriendRequestFromChat(activeChat.targetUserId, activeChat.name)">
-          <i class="bi bi-person-plus me-1"></i>Kết bạn lại
-        </button>
-        <span *ngIf="activeChat.friendshipStatus === 'PENDING'" class="presence-chip flex-shrink-0">
-          Đã gửi lời mời
-        </span>
-      </div>
+      }
 
-      <!-- Trạng thái chặn -->
-      <div *ngIf="activeChat.isBlocked" class="blocked-strip">
-        <span><i class="bi bi-slash-circle me-2"></i>Bạn đã chặn cuộc trò chuyện này.</span>
-        <button type="button" class="sys-pill-btn secondary sm" (click)="toggleBlockChat()">Bỏ chặn</button>
-      </div>
-
-      <!-- Safe-Area Composer Bar -->
-      <footer class="composer-bar">
-        <!-- Bảng Emoji Mart chuẩn quốc tế (Apple Sprite Sheet đồng nhất mọi HĐH) -->
-        <div *ngIf="showEmojiPicker" class="emoji-mart-popover">
-          <div #emojiMartHost></div>
+      <!-- Cảnh báo chặn hội thoại -->
+      @if (chat.isBlocked) {
+        <div class="notice-strip danger" role="status">
+          <div class="notice-text">
+            <app-icon name="slash" [size]="16" />
+            <span>Bạn đang chặn cuộc trò chuyện này.</span>
+          </div>
+          <button type="button" class="ui-btn ui-btn-secondary sm" (click)="toggleBlockChat()">Bỏ chặn</button>
         </div>
+      }
 
-        <!-- Menu tách 2 tùy chọn: Gửi ảnh / Gửi video -->
-        <div *ngIf="showMediaMenu" class="media-choice-menu" role="menu">
-          <button type="button" class="media-choice-item" (click)="triggerImageUpload(imageOnlyInput)">
-            <span class="media-choice-icon"><i class="bi bi-image"></i></span>
-            <div class="min-w-0">
-              <div class="media-choice-title">Chọn gửi ảnh</div>
-              <div class="media-choice-sub">PNG, JPG, GIF, WebP</div>
-            </div>
-          </button>
-          <button type="button" class="media-choice-item" (click)="triggerVideoUpload(videoOnlyInput)">
-            <span class="media-choice-icon video"><i class="bi bi-camera-video"></i></span>
-            <div class="min-w-0">
-              <div class="media-choice-title">Chọn gửi video</div>
-              <div class="media-choice-sub">MP4, WebM, MOV (tối đa 50MB)</div>
-            </div>
-          </button>
-        </div>
+      <!-- Thanh soạn tin nhắn -->
+      <footer class="composer">
+        @if (showEmojiPicker) {
+          <div class="emoji-popover" role="dialog" aria-label="Chọn biểu tượng cảm xúc">
+            @if (isLoadingEmojiPicker) {
+              <div class="emoji-loading">
+                <span class="ui-spinner" aria-hidden="true"></span>
+                <span>Đang tải biểu tượng...</span>
+              </div>
+            }
+            <div #emojiMartHost></div>
+          </div>
+        }
 
-        <input #imageOnlyInput type="file" accept="image/*" class="d-none" (change)="onImageSelected($event)">
-        <input #videoOnlyInput type="file" accept="video/*" class="d-none" (change)="onVideoSelected($event)">
-        <input #fileInput type="file" class="d-none" (change)="onFileSelected($event)">
+        @if (showMediaMenu) {
+          <div class="media-popover" role="menu" aria-label="Chọn loại phương tiện">
+            <button type="button" role="menuitem" class="media-menu-btn" (click)="triggerImageUpload(imageOnlyInput)">
+              <span class="media-menu-icon"><app-icon name="image" [size]="17" /></span>
+              <span>
+                <span class="media-menu-title">Gửi hình ảnh</span>
+                <span class="media-menu-sub">PNG, JPG, WebP, HEIC</span>
+              </span>
+            </button>
+            <button type="button" role="menuitem" class="media-menu-btn" (click)="triggerVideoUpload(videoOnlyInput)">
+              <span class="media-menu-icon"><app-icon name="video" [size]="17" /></span>
+              <span>
+                <span class="media-menu-title">Gửi video</span>
+                <span class="media-menu-sub">MP4, WebM, MOV (tối đa 50MB)</span>
+              </span>
+            </button>
+          </div>
+        }
 
-        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+        <input #imageOnlyInput type="file" accept="image/*" hidden (change)="onImageSelected($event)">
+        <input #videoOnlyInput type="file" accept="video/*" hidden (change)="onVideoSelected($event)">
+        <input #fileInput type="file" hidden (change)="onFileSelected($event)">
+
+        <div class="composer-tools">
           <button
             type="button"
-            class="sys-icon-btn"
+            class="ui-icon-btn"
             [class.active]="showMediaMenu"
-            title="Chọn gửi ảnh hoặc gửi video"
-            [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat) || isUploadingMedia"
+            aria-label="Gửi hình ảnh hoặc video"
+            title="Gửi ảnh hoặc video"
+            [disabled]="chat.isBlocked || isUnfriendedPrivateChat(chat) || isUploadingMedia"
             (click)="toggleMediaMenu()">
-            <span *ngIf="isUploadingMedia" class="spinner-border spinner-border-sm"></span>
-            <i *ngIf="!isUploadingMedia" class="bi bi-image"></i>
+            @if (isUploadingMedia) {
+              <span class="ui-spinner" aria-hidden="true"></span>
+            } @else {
+              <app-icon name="image" [size]="18" />
+            }
           </button>
-          <button type="button" class="sys-icon-btn" title="Đính kèm tệp tin" [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat) || isUploadingMedia" (click)="fileInput.click()">
-            <i class="bi bi-paperclip"></i>
+
+          <button
+            type="button"
+            class="ui-icon-btn"
+            aria-label="Đính kèm tệp tài liệu"
+            title="Đính kèm tệp"
+            [disabled]="chat.isBlocked || isUnfriendedPrivateChat(chat) || isUploadingMedia"
+            (click)="fileInput.click()">
+            <app-icon name="paperclip" [size]="18" />
           </button>
-          <button type="button" class="sys-icon-btn" [class.active]="showEmojiPicker" title="Bảng biểu cảm Emoji" [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)" (click)="toggleEmojiPicker()">
-            <i class="bi bi-emoji-smile"></i>
+
+          <button
+            type="button"
+            class="ui-icon-btn"
+            [class.active]="showEmojiPicker"
+            aria-label="Chèn biểu tượng cảm xúc"
+            title="Biểu tượng cảm xúc"
+            [disabled]="chat.isBlocked || isUnfriendedPrivateChat(chat)"
+            (click)="toggleEmojiPicker()">
+            <app-icon name="smile" [size]="18" />
           </button>
         </div>
 
-        <div class="composer-field-wrap">
+        <div class="composer-input-wrap">
+          <label for="message-composer-input" class="sr-only">Nội dung tin nhắn</label>
           <input
             #composerInput
+            id="message-composer-input"
             type="text"
-            class="composer-field"
-            [placeholder]="activeChat.isBlocked ? 'Đã chặn...' : (isUnfriendedPrivateChat(activeChat) ? 'Kết bạn lại để gửi tin nhắn...' : (isUploadingMedia ? 'Đang tải tệp lên...' : 'Tin nhắn hoặc [Tên link](https://...)...'))"
-            [disabled]="!!activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)"
+            class="composer-input"
+            [placeholder]="chat.isBlocked ? 'Đã chặn hội thoại...' : (isUnfriendedPrivateChat(chat) ? 'Kết bạn lại để gửi tin nhắn...' : (isUploadingMedia ? 'Đang tải tệp đính kèm...' : 'Nhập tin nhắn...'))"
+            [disabled]="!!chat.isBlocked || isUnfriendedPrivateChat(chat)"
             [(ngModel)]="newMessageText"
             (keydown)="onKeyDown($event)">
         </div>
 
         <button
           type="button"
-          class="composer-send-btn"
-          [disabled]="!newMessageText.trim() || !!activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)"
+          class="send-btn"
+          [disabled]="!newMessageText.trim() || !!chat.isBlocked || isUnfriendedPrivateChat(chat)"
           (click)="sendMessage()"
           aria-label="Gửi tin nhắn">
-          <i class="bi bi-arrow-up"></i>
+          <app-icon name="send" [size]="17" />
         </button>
       </footer>
-    </ng-container>
-
-    <!-- Màn hình chờ trên Desktop/Tablet -->
-    <ng-template #noChatSelected>
-      <div class="empty-detail-canvas">
-        <img src="/logo.svg" alt="Chat BLN" class="empty-hero-logo">
-        <h2 class="empty-hero-title">Chat BLN</h2>
-        <p class="empty-hero-subtitle">
-          Chọn một cuộc trò chuyện hoặc thêm bạn mới để bắt đầu nhắn tin đồng bộ trên mọi thiết bị.
+    } @else {
+      <div class="empty-stage">
+        <img src="/logo.svg" alt="" width="52" height="52" class="empty-stage-logo">
+        <h2 class="empty-stage-title">Chat BLN</h2>
+        <p class="empty-stage-desc">
+          Chọn một cuộc trò chuyện ở danh sách bên trái, thêm bạn mới hoặc tham gia nhóm qua liên kết mời.
         </p>
-        <div class="d-flex gap-2">
-          <button type="button" class="sys-pill-btn primary" (click)="openAddFriendModal()">
-            <i class="bi bi-person-plus me-1"></i>Thêm bạn bè
+        <div class="empty-actions">
+          <button type="button" class="ui-btn ui-btn-primary" (click)="startNewMessage()">
+            <app-icon name="compose" [size]="16" />
+            <span>Tin nhắn mới</span>
           </button>
-          <button type="button" class="sys-pill-btn secondary" (click)="switchPrimaryTab('contacts')">
-            Danh bạ
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="openJoinGroupModalWithCode('')">
+            <app-icon name="link" [size]="16" />
+            <span>Tham gia nhóm</span>
           </button>
         </div>
       </div>
-    </ng-template>
+    }
   </main>
 
-  <!-- Backdrop cho Inspector Sheet (< 1200px) -->
-  <div *ngIf="showFriendDetails && activeChat" class="inspector-scrim" (click)="toggleFriendDetails()"></div>
+  <!-- Lớp nền mờ khi mở bảng chi tiết trên màn hình hẹp (< 1240px) -->
+  @if (showFriendDetails && activeChat) {
+    <div class="drawer-scrim" (click)="toggleFriendDetails()" aria-hidden="true"></div>
+  }
 
   <!-- ======================================================== -->
-  <!-- CỘT 4: INSPECTOR / CONVERSATION SHEET                     -->
+  <!-- CỘT 4: CHI TIẾT HỘI THOẠI & QUẢN TRỊ NHÓM                 -->
   <!-- ======================================================== -->
-  <aside *ngIf="showFriendDetails && activeChat" class="inspector-pane">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="inspector-header">
-      <span class="detail-title">Thông tin hội thoại</span>
-      <button type="button" class="sys-icon-btn" (click)="toggleFriendDetails()" aria-label="Đóng">
-        <i class="bi bi-x-lg"></i>
-      </button>
-    </header>
-
-    <div class="inspector-scroll">
-      <div class="inspector-hero">
-        <div class="cell-avatar-wrap lg mb-2">
-          <img [src]="activeChat.avatar" [alt]="activeChat.name" class="inspector-avatar">
-          <span *ngIf="activeChat.online && !activeChat.isGroup" class="presence-dot lg" [ngClass]="presenceDotClass(activeChat.online, activeChat.presenceStatus)"></span>
-        </div>
-        <h3 class="inspector-name">{{ activeChat.name }}</h3>
-        <div *ngIf="activeChat.targetUsername" class="cell-handle mb-2">&#64;{{ activeChat.targetUsername }}</div>
-        <div class="d-flex align-items-center justify-content-center flex-wrap gap-1 mb-1">
-          <span class="presence-chip" [class.online]="activeChat.online && !activeChat.isGroup">
-            {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
-          </span>
-          <span *ngIf="activeChat.isGroup" class="group-vis-chip" [class.private]="activeChat.groupVisibility === 'PRIVATE'">
-            <i class="bi me-1" [ngClass]="activeChat.groupVisibility === 'PRIVATE' ? 'bi-shield-lock-fill' : 'bi-globe2'"></i>
-            {{ activeChat.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}
-          </span>
-        </div>
-
-        <div class="inspector-quick-row">
-          <button type="button" class="quick-circle-btn" [class.active]="activeChat.isMuted" (click)="toggleMuteChat()">
-            <i class="bi" [class.bi-bell-slash-fill]="activeChat.isMuted" [class.bi-bell]="!activeChat.isMuted"></i>
-            <span>{{ activeChat.isMuted ? 'Đã tắt' : 'Thông báo' }}</span>
-          </button>
-          <button type="button" class="quick-circle-btn" [class.active]="activeChat.isPinned" (click)="togglePinChat()">
-            <i class="bi" [class.bi-pin-angle-fill]="activeChat.isPinned" [class.bi-pin-angle]="!activeChat.isPinned"></i>
-            <span>{{ activeChat.isPinned ? 'Đã ghim' : 'Ghim' }}</span>
-          </button>
-          <button *ngIf="activeChat.isGroup && activeChat.inviteCode" type="button" class="quick-circle-btn" (click)="copyGroupShareLink(activeChat)">
-            <i class="bi bi-link-45deg"></i>
-            <span>Sao chép link</span>
-          </button>
-          <button *ngIf="!activeChat.isGroup" type="button" class="quick-circle-btn" (click)="openCreateGroupModal()">
-            <i class="bi bi-people"></i>
-            <span>Tạo nhóm</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Liên kết mời nhóm & Chế độ nhóm Công khai / Riêng tư -->
-      <div class="inset-card" *ngIf="activeChat.isGroup">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="small fw-bold">Liên kết mời &amp; Chế độ nhóm</span>
-          <span class="member-role-badge" [ngClass]="groupRoleBadgeClass(activeChat.currentUserRole)">
-            {{ formatGroupRoleLabel(activeChat.currentUserRole) }}
-          </span>
-        </div>
-
-        <div *ngIf="isActiveGroupLeader(activeChat)" class="group-vis-segment mb-2">
-          <button
-            type="button"
-            class="vis-seg-btn"
-            [class.active]="activeChat.groupVisibility !== 'PRIVATE'"
-            [disabled]="isUpdatingGroupSettings"
-            (click)="changeActiveGroupVisibility('PUBLIC')">
-            <i class="bi bi-globe2"></i>
-            <span>Công khai</span>
-          </button>
-          <button
-            type="button"
-            class="vis-seg-btn"
-            [class.active]="activeChat.groupVisibility === 'PRIVATE'"
-            [disabled]="isUpdatingGroupSettings"
-            (click)="changeActiveGroupVisibility('PRIVATE')">
-            <i class="bi bi-shield-lock"></i>
-            <span>Riêng tư</span>
-          </button>
-        </div>
-
-        <p class="extra-small muted-text mb-2">
-          {{ activeChat.groupVisibility === 'PRIVATE'
-            ? 'Nhóm riêng tư: người mở liên kết cần Trưởng nhóm hoặc Phó nhóm xác thực trước khi vào nhóm.'
-            : 'Nhóm công khai: người mở liên kết có thể bấm tham gia trực tiếp.' }}
-        </p>
-
-        <div *ngIf="activeChat.inviteCode" class="invite-link-box">
-          <span class="invite-link-text text-truncate">{{ getGroupShareUrl(activeChat) }}</span>
-          <div class="d-flex align-items-center gap-1 flex-shrink-0">
-            <button type="button" class="sys-icon-btn sm" title="Sao chép liên kết nhóm" (click)="copyGroupShareLink(activeChat)">
-              <i class="bi bi-copy"></i>
-            </button>
-            <button
-              *ngIf="canModerateActiveGroup(activeChat)"
-              type="button"
-              class="sys-icon-btn sm"
-              title="Tạo mới liên kết mời"
-              [disabled]="isUpdatingGroupSettings"
-              (click)="regenerateActiveGroupInviteLink()">
-              <i class="bi bi-arrow-repeat"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phê duyệt yêu cầu tham gia nhóm riêng tư (Trưởng nhóm & Phó nhóm) -->
-      <div
-        class="inset-card"
-        *ngIf="activeChat.isGroup && canModerateActiveGroup(activeChat) && (activeChat.groupVisibility === 'PRIVATE' || (activeChat.pendingJoinRequests || []).length > 0)">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="small fw-bold">
-            Yêu cầu tham gia ({{ (activeChat.pendingJoinRequests || []).length }})
-          </span>
-          <button type="button" class="sys-icon-btn sm" title="Làm mới yêu cầu" (click)="loadPendingJoinRequestsForGroup(activeChat)">
-            <i class="bi bi-arrow-clockwise"></i>
-          </button>
-        </div>
-
-        <div *ngIf="!(activeChat.pendingJoinRequests || []).length" class="extra-small muted-text">
-          Chưa có yêu cầu tham gia nào đang chờ xác thực.
-        </div>
-
-        <div *ngIf="(activeChat.pendingJoinRequests || []).length > 0" class="d-flex flex-column gap-2">
-          <div *ngFor="let req of activeChat.pendingJoinRequests" class="join-req-item">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <img [src]="resolveAvatarUrl(req.avatarUrl)" [alt]="req.fullName || req.username" class="cell-avatar-sm flex-shrink-0">
-              <div class="min-w-0 flex-grow-1">
-                <div class="small fw-semibold text-truncate">{{ req.fullName || req.username }}</div>
-                <div class="cell-handle text-truncate">&#64;{{ req.username }}</div>
-              </div>
-            </div>
-            <div class="d-flex gap-2">
-              <button type="button" class="sys-pill-btn primary sm flex-grow-1" (click)="approveJoinRequestItem(req)">
-                Duyệt vào nhóm
-              </button>
-              <button type="button" class="sys-pill-btn secondary sm flex-grow-1" (click)="rejectJoinRequestItem(req)">
-                Từ chối
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Danh sách thành viên nhóm trò chuyện -->
-      <div class="inset-card" *ngIf="activeChat.isGroup">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="small fw-bold">Thành viên nhóm ({{ (activeChat.groupMembers || []).length || activeChat.memberCount || 0 }})</span>
-          <button type="button" class="sys-icon-btn sm" title="Làm mới danh sách" (click)="loadGroupMembers(activeChat)">
-            <i class="bi bi-arrow-clockwise"></i>
-          </button>
-        </div>
-
-        <div *ngIf="!activeChat.groupMembers || activeChat.groupMembers.length === 0" class="extra-small muted-text">
-          Đang tải danh sách thành viên...
-        </div>
-
-        <div *ngIf="activeChat.groupMembers && activeChat.groupMembers.length > 0" class="group-members-list">
-          <div *ngFor="let member of activeChat.groupMembers" class="group-member-row">
-            <div class="cell-avatar-wrap sm flex-shrink-0">
-              <img [src]="resolveAvatarUrl(member.avatarUrl)" [alt]="member.fullName || member.username" class="cell-avatar-sm">
-              <span *ngIf="member.isOnline" class="presence-dot sm" [ngClass]="presenceDotClass(member.isOnline, member.presenceStatus)"></span>
-            </div>
-
-            <div class="min-w-0 flex-grow-1">
-              <div class="d-flex align-items-center gap-1 min-w-0">
-                <span class="small fw-semibold text-truncate">{{ member.fullName || member.username }}</span>
-                <span *ngIf="isCurrentUserMember(member)" class="member-self-tag flex-shrink-0">(Bạn)</span>
-              </div>
-              <div class="d-flex align-items-center gap-1 flex-wrap">
-                <span class="cell-handle text-truncate">&#64;{{ member.username }}</span>
-                <span class="member-role-badge" [ngClass]="groupRoleBadgeClass(member.role)">
-                  {{ formatGroupRoleLabel(member.role) }}
-                </span>
-              </div>
-            </div>
-
-            <div *ngIf="!isCurrentUserMember(member)" class="d-flex align-items-center gap-1 flex-shrink-0">
-              <button
-                *ngIf="isActiveGroupLeader(activeChat)"
-                type="button"
-                class="sys-icon-btn sm"
-                [title]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'Gỡ vai trò Phó nhóm' : 'Bổ nhiệm làm Phó nhóm'"
-                (click)="toggleDeputyRoleForMember(member)">
-                <i class="bi" [ngClass]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'bi-shield-minus' : 'bi-shield-plus'"></i>
-              </button>
-              <button
-                *ngIf="isActiveGroupLeader(activeChat)"
-                type="button"
-                class="sys-icon-btn sm"
-                title="Chuyển quyền Trưởng nhóm"
-                (click)="transferLeadershipToMember(member)">
-                <i class="bi bi-award"></i>
-              </button>
-              <button
-                type="button"
-                class="sys-icon-btn sm"
-                [title]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng' : 'Gửi lời mời kết bạn'"
-                (click)="interactWithGroupMember(member)">
-                <i class="bi" [ngClass]="isMemberAlreadyFriend(member.id) ? 'bi-chat-dots' : 'bi-person-plus'"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Inset Grouped Info List (Apple HIG / Material 3 Cards) -->
-      <div class="inset-card" *ngIf="!activeChat.isGroup">
-        <div class="inset-row">
-          <span class="inset-label">Giới tính</span>
-          <span class="inset-value">{{ activeChat.gender || 'Chưa cập nhật' }}</span>
-        </div>
-        <div class="inset-row">
-          <span class="inset-label">Ngày sinh</span>
-          <span class="inset-value tabular-nums">{{ activeChat.dob || 'Chưa cập nhật' }}</span>
-        </div>
-        <div class="inset-row">
-          <span class="inset-label">Điện thoại</span>
-          <span class="inset-value tabular-nums">{{ activeChat.phone || 'Chưa cập nhật' }}</span>
-        </div>
-        <div class="inset-row">
-          <span class="inset-label">Email</span>
-          <span class="inset-value text-truncate">{{ activeChat.email || 'Chưa cập nhật' }}</span>
-        </div>
-        <div class="inset-row column">
-          <span class="inset-label mb-1">Giới thiệu</span>
-          <span class="inset-bio">{{ activeChat.bio || 'Chưa cập nhật giới thiệu.' }}</span>
-        </div>
-      </div>
-
-      <div class="inset-card">
-        <div class="section-caption mb-2">Ảnh & Video ({{ (activeChat.sharedMedia || []).length || activeChat.sharedImages.length }})</div>
-        <div *ngIf="((activeChat.sharedMedia || []).length === 0) && activeChat.sharedImages.length === 0" class="extra-small muted-text">Chưa có ảnh hoặc video chia sẻ.</div>
-        <div *ngIf="(activeChat.sharedMedia || []).length > 0" class="media-grid">
-          <ng-container *ngFor="let media of activeChat.sharedMedia">
-            <img
-              *ngIf="media.kind === 'IMAGE'"
-              [src]="media.url"
-              alt="Media"
-              class="media-grid-item cursor-pointer"
-              (click)="openLightbox(media.url, 'IMAGE')">
-            <div
-              *ngIf="media.kind === 'VIDEO'"
-              class="media-grid-video cursor-pointer"
-              (click)="openLightbox(media.url, 'VIDEO')"
-              title="Xem video">
-              <video [src]="media.url" preload="metadata" muted></video>
-              <span class="video-play-badge"><i class="bi bi-play-fill"></i></span>
-            </div>
-          </ng-container>
-        </div>
-      </div>
-
-      <div class="inset-card">
-        <div class="section-caption mb-2">Tệp đính kèm ({{ activeChat.sharedFiles.length }})</div>
-        <div *ngIf="activeChat.sharedFiles.length === 0" class="extra-small muted-text">Chưa có tệp đính kèm.</div>
-        <div *ngIf="activeChat.sharedFiles.length > 0" class="d-flex flex-column gap-2">
-          <div *ngFor="let file of activeChat.sharedFiles" class="shared-file-row">
-            <i class="bi bi-file-earmark-text accent-icon fs-5"></i>
-            <div class="min-w-0 flex-grow-1">
-              <div class="small fw-semibold text-truncate">{{ file.name }}</div>
-              <div class="extra-small muted-text tabular-nums">{{ file.size }} • {{ file.date }}</div>
-            </div>
-            <button type="button" class="sys-icon-btn sm" (click)="downloadSharedFile(file)" title="Tải xuống">
-              <i class="bi bi-download"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="inset-card danger-zone">
-        <button
-          *ngIf="!activeChat.isGroup && activeChat.isFriend !== false"
-          type="button"
-          class="destructive-row"
-          (click)="unfriendActiveChat()">
-          <i class="bi bi-person-dash"></i>
-          <span>Hủy kết bạn</span>
+  @if (showFriendDetails && activeChat; as chat) {
+    <aside class="details-drawer" aria-label="Thông tin chi tiết hội thoại">
+      <header class="drawer-header">
+        <h2 class="drawer-title">Chi tiết hội thoại</h2>
+        <button type="button" class="ui-icon-btn sm" (click)="toggleFriendDetails()" aria-label="Đóng bảng chi tiết">
+          <app-icon name="x" [size]="17" />
         </button>
-        <button
-          *ngIf="!activeChat.isGroup && activeChat.isFriend === false && activeChat.friendshipStatus !== 'PENDING'"
-          type="button"
-          class="accent-action-row"
-          (click)="sendFriendRequestFromChat(activeChat.targetUserId, activeChat.name)">
-          <i class="bi bi-person-plus"></i>
-          <span>Kết bạn lại</span>
-        </button>
-        <button type="button" class="destructive-row" (click)="clearChatHistory()">
-          <i class="bi" [ngClass]="activeChat.isGroup && !isActiveGroupLeader(activeChat) ? 'bi-box-arrow-right' : 'bi-trash3'"></i>
-          <span>{{ activeChat.isGroup ? (isActiveGroupLeader(activeChat) ? 'Giải tán nhóm trò chuyện' : 'Rời khỏi nhóm') : 'Xóa lịch sử trò chuyện' }}</span>
-        </button>
-        <button *ngIf="!activeChat.isGroup" type="button" class="destructive-row" (click)="toggleBlockChat()">
-          <i class="bi bi-slash-circle"></i>
-          <span>{{ activeChat.isBlocked ? 'Bỏ chặn người dùng' : 'Chặn người dùng' }}</span>
-        </button>
-      </div>
-    </div>
-  </aside>
-</div>
+      </header>
 
-<!-- ======================================================== -->
-<!-- SHEET / MODAL: HỒ SƠ CÁ NHÂN & CÀI ĐẶT                    -->
-<!-- ======================================================== -->
-<div *ngIf="showProfileModal" class="sys-sheet-scrim" (click)="closeProfileModal()">
-  <div class="sys-sheet-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <button *ngIf="isEditingProfile" type="button" class="sheet-nav-btn" (click)="cancelEditProfile()">Hủy</button>
-      <span *ngIf="!isEditingProfile" class="sheet-nav-spacer"></span>
-      <h2 class="sys-sheet-title">{{ isEditingProfile ? 'Sửa hồ sơ' : 'Cá nhân' }}</h2>
-      <button *ngIf="!isEditingProfile" type="button" class="sheet-nav-btn done" (click)="closeProfileModal()">Xong</button>
-      <button *ngIf="isEditingProfile" type="button" class="sheet-nav-btn done" [disabled]="isSavingProfile" (click)="saveProfile()">
-        {{ isSavingProfile ? '...' : 'Lưu' }}
-      </button>
-    </header>
-
-    <div class="sys-sheet-body">
-      <div *ngIf="profileSaveSuccess" class="sys-banner sys-banner-success mb-3">
-        <i class="bi bi-check-circle-fill"></i>
-        <span>Đã đồng bộ hồ sơ lên máy chủ!</span>
-      </div>
-
-      <!-- VIEW MODE -->
-      <ng-container *ngIf="!isEditingProfile">
-        <div class="text-center mb-3">
-          <div class="cell-avatar-wrap lg mb-2">
-            <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="inspector-avatar">
-            <span class="presence-dot lg" [ngClass]="myPresenceDotClass()"></span>
+      <div class="drawer-scroll">
+        <section class="drawer-hero">
+          <div class="avatar-wrap">
+            <img [src]="chat.avatar" [alt]="chat.name" width="68" height="68" class="avatar-xl">
+            @if (chat.online && !chat.isGroup) {
+              <span class="status-dot lg" [ngClass]="presenceDotClass(chat.online, chat.presenceStatus)" aria-hidden="true"></span>
+            }
           </div>
-          <h3 class="inspector-name mb-0">{{ currentUser.displayName }}</h3>
-          <div class="cell-handle mb-2">&#64;{{ currentUser.username }}</div>
-          <button type="button" class="sys-chip-btn" (click)="startEditProfile()">
-            <i class="bi bi-pencil me-1"></i>Chỉnh sửa hồ sơ
-          </button>
-        </div>
-
-        <div class="inset-card">
-          <div class="section-caption mb-2">Trạng thái hoạt động</div>
-          <div class="presence-mode-grid">
-            <button
-              *ngFor="let opt of presenceOptions"
-              type="button"
-              class="presence-mode-chip"
-              [class.active]="normalizePresenceStatus(currentUser.presenceStatus) === opt.value"
-              (click)="changeMyPresence(opt.value)">
-              <span class="presence-inline-dot" [ngClass]="opt.dotClass"></span>
-              <span class="text-truncate">{{ opt.label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="inset-card">
-          <div class="inset-row">
-            <span class="inset-label">Email</span>
-            <span class="inset-value text-truncate">{{ currentUser.email || 'Chưa cập nhật' }}</span>
-          </div>
-          <div class="inset-row">
-            <span class="inset-label">Điện thoại</span>
-            <span class="inset-value tabular-nums">{{ currentUser.phone || 'Chưa cập nhật' }}</span>
-          </div>
-          <div class="inset-row">
-            <span class="inset-label">Giới tính</span>
-            <span class="inset-value">{{ currentUser.gender || 'Chưa cập nhật' }}</span>
-          </div>
-          <div class="inset-row">
-            <span class="inset-label">Ngày sinh</span>
-            <span class="inset-value tabular-nums">{{ currentUser.dob || 'Chưa cập nhật' }}</span>
-          </div>
-          <div class="inset-row column">
-            <span class="inset-label mb-1">Giới thiệu</span>
-            <span class="inset-bio">{{ currentUser.bio || 'Chưa cập nhật giới thiệu.' }}</span>
-          </div>
-        </div>
-
-        <div class="inset-card">
-          <div class="inset-row cursor-pointer" (click)="toggleTheme()">
-            <span class="inset-label"><i class="bi me-2" [class.bi-moon-stars-fill]="!isDarkMode" [class.bi-sun-fill]="isDarkMode"></i>Giao diện</span>
-            <span class="inset-value accent-text">{{ isDarkMode ? 'Tối (Dark)' : 'Sáng (Light)' }}</span>
-          </div>
-        </div>
-
-        <div class="inset-card danger-zone">
-          <button type="button" class="destructive-row justify-content-center" (click)="onLogout()">
-            <i class="bi bi-box-arrow-right"></i>
-            <span>Đăng xuất tài khoản</span>
-          </button>
-        </div>
-      </ng-container>
-
-      <!-- EDIT MODE -->
-      <ng-container *ngIf="isEditingProfile">
-        <div class="d-flex flex-column align-items-center mb-3">
-          <img [src]="resolveAvatarUrl(editFormData.avatar)" alt="Avatar" class="inspector-avatar mb-2">
-          <div class="d-flex flex-wrap justify-content-center gap-2 mb-2">
-            <img
-              *ngFor="let avt of presetAvatars"
-              [src]="avt"
-              (click)="selectPresetAvatar(avt)"
-              class="preset-thumb"
-              [class.selected]="editFormData.avatar === avt"
-              alt="Preset">
-          </div>
-          <label class="sys-chip-btn sm cursor-pointer">
-            <i class="bi bi-camera me-1"></i>{{ isUploadingAvatar ? 'Đang tải ảnh...' : 'Chọn ảnh từ thiết bị' }}
-            <input type="file" [disabled]="isUploadingAvatar" (change)="onAvatarFileChange($event)" accept="image/*" class="d-none">
-          </label>
-        </div>
-
-        <div class="mb-3">
-          <label class="sys-field-label">Tên hiển thị</label>
-          <input type="text" class="sys-input no-icon" [(ngModel)]="editFormData.displayName" placeholder="Nhập họ và tên">
-        </div>
-
-        <div class="row g-2 mb-3">
-          <div class="col-sm-6">
-            <label class="sys-field-label">Email</label>
-            <input type="email" inputmode="email" class="sys-input no-icon" [(ngModel)]="editFormData.email" placeholder="email@domain.com">
-          </div>
-          <div class="col-sm-6">
-            <label class="sys-field-label">Số điện thoại</label>
-            <input type="tel" inputmode="tel" class="sys-input no-icon" [(ngModel)]="editFormData.phone" placeholder="09xx xxx xxx">
-          </div>
-        </div>
-
-        <div class="row g-2 mb-3">
-          <div class="col-6">
-            <label class="sys-field-label">Giới tính</label>
-            <select class="sys-input no-icon" [(ngModel)]="editFormData.gender">
-              <option value="Nam">Nam</option>
-              <option value="Nữ">Nữ</option>
-              <option value="Khác">Khác</option>
-            </select>
-          </div>
-          <div class="col-6">
-            <label class="sys-field-label">Ngày sinh</label>
-            <input type="date" class="sys-input no-icon" [(ngModel)]="editFormData.dob">
-          </div>
-        </div>
-
-        <div class="mb-2">
-          <label class="sys-field-label">Giới thiệu</label>
-          <textarea class="sys-input no-icon py-2" style="min-height: 76px;" rows="2" [(ngModel)]="editFormData.bio" placeholder="Viết vài dòng giới thiệu..."></textarea>
-        </div>
-      </ng-container>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================== -->
-<!-- SHEET / MODAL: TIN NHẮN MỚI (NHẮN RIÊNG HOẶC TẠO NHÓM)     -->
-<!-- ======================================================== -->
-<div *ngIf="showComposeModal" class="sys-sheet-scrim" (click)="closeComposeModal()">
-  <div class="sys-sheet-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <span class="sheet-nav-spacer"></span>
-      <h2 class="sys-sheet-title">Tin nhắn mới</h2>
-      <button type="button" class="sheet-nav-btn done" (click)="closeComposeModal()">Đóng</button>
-    </header>
-    <div class="sys-sheet-body">
-      <!-- Quick Actions: Tạo nhóm, Tham gia qua link & Thêm bạn bè -->
-      <div class="inset-card p-0 overflow-hidden">
-        <button type="button" class="compose-action-row" (click)="openCreateGroupFromCompose()">
-          <span class="compose-action-icon"><i class="bi bi-people-fill"></i></span>
-          <span class="compose-action-text">Tạo nhóm trò chuyện mới</span>
-          <i class="bi bi-chevron-right muted-icon"></i>
-        </button>
-        <button type="button" class="compose-action-row" (click)="openJoinGroupFromCompose()">
-          <span class="compose-action-icon"><i class="bi bi-link-45deg"></i></span>
-          <span class="compose-action-text">Tham gia nhóm bằng liên kết / mã mời</span>
-          <i class="bi bi-chevron-right muted-icon"></i>
-        </button>
-        <button type="button" class="compose-action-row" (click)="openAddFriendFromCompose()">
-          <span class="compose-action-icon"><i class="bi bi-person-plus-fill"></i></span>
-          <span class="compose-action-text">Thêm bạn bè mới</span>
-          <i class="bi bi-chevron-right muted-icon"></i>
-        </button>
-      </div>
-
-      <!-- Danh sách bạn bè để nhắn riêng nhanh -->
-      <div class="section-caption px-1 mt-1">Bạn bè trong danh bạ</div>
-      <div *ngIf="contacts.length === 0" class="text-center py-3 small muted-text">
-        Chưa có bạn bè nào. Hãy chọn "Thêm bạn bè mới" ở trên để kết nối.
-      </div>
-      <div class="inset-card p-0 overflow-hidden" *ngIf="contacts.length > 0">
-        <div
-          *ngFor="let contact of contacts"
-          class="inset-row cursor-pointer"
-          (click)="selectContactFromCompose(contact)">
-          <div class="d-flex align-items-center gap-2 min-w-0">
-            <div class="cell-avatar-wrap sm">
-              <img [src]="contact.avatar" [alt]="contact.name" class="cell-avatar-sm">
-              <span *ngIf="contact.online" class="presence-dot sm"></span>
-            </div>
-            <div class="min-w-0">
-              <div class="small fw-semibold text-truncate">{{ contact.name }}</div>
-              <div class="cell-handle text-truncate">{{ contact.department }}</div>
-            </div>
-          </div>
-          <i class="bi bi-chat-fill accent-icon"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================== -->
-<!-- SHEET / MODAL: TẠO NHÓM TRÒ CHUYỆN                        -->
-<!-- ======================================================== -->
-<div *ngIf="showCreateGroupModal" class="sys-sheet-scrim" (click)="closeCreateGroupModal()">
-  <div class="sys-sheet-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <button type="button" class="sheet-nav-btn" (click)="closeCreateGroupModal()">Hủy</button>
-      <h2 class="sys-sheet-title">Tạo nhóm mới</h2>
-      <button type="button" class="sheet-nav-btn done" [disabled]="!groupNameInput.trim() || isCreatingGroup" (click)="createGroupChat()">
-        {{ isCreatingGroup ? '...' : 'Tạo' }}
-      </button>
-    </header>
-    <div class="sys-sheet-body">
-      <div class="mb-1">
-        <label class="sys-field-label">Tên nhóm trò chuyện</label>
-        <input type="text" class="sys-input no-icon" [(ngModel)]="groupNameInput" placeholder="Ví dụ: Nhóm Đồ Án Web...">
-      </div>
-
-      <div class="mb-1">
-        <label class="sys-field-label">Loại nhóm &amp; Quyền tham gia qua link</label>
-        <div class="group-vis-choice-grid">
-          <button
-            type="button"
-            class="group-vis-option"
-            [class.active]="groupVisibilityInput === 'PUBLIC'"
-            (click)="groupVisibilityInput = 'PUBLIC'">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <i class="bi bi-globe2"></i>
-              <span class="fw-semibold small">Nhóm công khai</span>
-            </div>
-            <span class="extra-small muted-text">Mở liên kết mời là bấm tham gia ngay</span>
-          </button>
-
-          <button
-            type="button"
-            class="group-vis-option"
-            [class.active]="groupVisibilityInput === 'PRIVATE'"
-            (click)="groupVisibilityInput = 'PRIVATE'">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <i class="bi bi-shield-lock"></i>
-              <span class="fw-semibold small">Nhóm riêng tư</span>
-            </div>
-            <span class="extra-small muted-text">Cần Trưởng nhóm hoặc Phó nhóm duyệt</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="small fw-semibold">Chọn thành viên ban đầu ({{ selectedGroupMemberIds.length }})</div>
-      <div *ngIf="contacts.length === 0" class="small muted-text py-2">
-        Danh bạ chưa có bạn bè. Bạn vẫn có thể tạo nhóm trước rồi chia sẻ liên kết mời sau.
-      </div>
-      <div class="inset-card p-0 overflow-hidden" *ngIf="contacts.length > 0">
-        <label *ngFor="let contact of contacts" class="inset-row cursor-pointer m-0">
-          <div class="d-flex align-items-center gap-2 min-w-0">
-            <img [src]="contact.avatar" [alt]="contact.name" class="cell-avatar-sm">
-            <div class="min-w-0">
-              <div class="small fw-semibold text-truncate">{{ contact.name }}</div>
-              <div class="cell-handle text-truncate">{{ contact.department }}</div>
-            </div>
-          </div>
-          <input type="checkbox" class="form-check-input m-0" [checked]="selectedGroupMemberIds.includes(contact.id)" (change)="toggleGroupMemberSelection(contact)">
-        </label>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================== -->
-<!-- SHEET / MODAL: GỬI LỜI MỜI KẾT BẠN                        -->
-<!-- ======================================================== -->
-<div *ngIf="showAddFriendModal" class="sys-sheet-scrim" (click)="closeAddFriendModal()">
-  <div class="sys-sheet-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <span class="sheet-nav-spacer"></span>
-      <h2 class="sys-sheet-title">Thêm bạn bè</h2>
-      <button type="button" class="sheet-nav-btn done" (click)="closeAddFriendModal()">Xong</button>
-    </header>
-    <div class="sys-sheet-body">
-      <form (ngSubmit)="searchUsersForFriend()" class="d-flex gap-2 mb-2">
-        <input
-          type="search"
-          class="sys-input no-icon flex-grow-1"
-          name="friendSearchKeyword"
-          [(ngModel)]="friendSearchKeyword"
-          placeholder="Nhập tên hoặc @username...">
-        <button type="submit" class="sys-pill-btn primary px-3 flex-shrink-0" [disabled]="!friendSearchKeyword.trim()">Tìm</button>
-      </form>
-
-      <div
-        *ngIf="friendActionMessage"
-        class="sys-banner mb-2"
-        [class.sys-banner-info]="!friendActionIsError"
-        [class.sys-banner-danger]="friendActionIsError">
-        <i class="bi" [ngClass]="friendActionIsError ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'"></i>
-        <span>{{ friendActionMessage }}</span>
-      </div>
-
-      <!-- Trước khi tìm kiếm: ẩn danh sách hệ thống -->
-      <div *ngIf="!hasSearchedFriends && !friendSearchLoading" class="sys-empty-box py-4">
-        <div class="sys-empty-icon"><i class="bi bi-search"></i></div>
-        <p class="sys-empty-desc mb-0">Nhập tên hoặc &#64;username rồi bấm <strong>Tìm</strong> để tìm người dùng.</p>
-      </div>
-
-      <div *ngIf="friendSearchLoading" class="text-center py-4 small muted-text">Đang tìm kiếm...</div>
-      <div *ngIf="hasSearchedFriends && !friendSearchLoading && friendSearchResults.length === 0" class="text-center py-4 small muted-text">Không tìm thấy người dùng phù hợp.</div>
-
-      <div class="inset-card p-0 overflow-hidden" *ngIf="hasSearchedFriends && friendSearchResults.length > 0">
-        <div *ngFor="let user of friendSearchResults" class="inset-row">
-          <div class="d-flex align-items-center gap-2 min-w-0">
-            <img [src]="resolveAvatarUrl(user.avatarUrl)" [alt]="user.fullName" class="cell-avatar-sm">
-            <div class="min-w-0">
-              <div class="small fw-semibold text-truncate">{{ user.fullName || user.username }}</div>
-              <div class="cell-handle text-truncate">&#64;{{ user.username }}</div>
-            </div>
-          </div>
-          <button
-            *ngIf="!user.isFriend && user.friendshipStatus !== 'PENDING'"
-            type="button"
-            class="sys-pill-btn primary sm flex-shrink-0"
-            (click)="sendFriendRequestToUser(user)">
-            Kết bạn
-          </button>
-          <button
-            *ngIf="user.friendshipStatus === 'PENDING' && getSentFriendshipIdForUser(user.id)"
-            type="button"
-            class="sys-pill-btn secondary sm flex-shrink-0"
-            (click)="cancelSentRequestFromSearch(user)">
-            Thu hồi
-          </button>
-          <span *ngIf="user.friendshipStatus === 'PENDING' && !getSentFriendshipIdForUser(user.id)" class="presence-chip flex-shrink-0">Chờ bạn duyệt</span>
-          <span *ngIf="user.isFriend" class="presence-chip online flex-shrink-0">Bạn bè</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- LIGHTBOX XEM ẢNH / VIDEO TOÀN MÀN HÌNH -->
-<div *ngIf="lightboxMedia" class="lightbox-scrim" (click)="closeLightbox()">
-  <button type="button" class="lightbox-close" (click)="closeLightbox()" aria-label="Đóng">
-    <i class="bi bi-x-lg"></i>
-  </button>
-  <img
-    *ngIf="lightboxMedia.kind === 'IMAGE'"
-    [src]="lightboxMedia.url"
-    alt="Xem ảnh lớn"
-    class="lightbox-media"
-    (click)="$event.stopPropagation()">
-  <video
-    *ngIf="lightboxMedia.kind === 'VIDEO'"
-    [src]="lightboxMedia.url"
-    controls
-    autoplay
-    playsinline
-    class="lightbox-media"
-    (click)="$event.stopPropagation()">
-  </video>
-</div>
-
-<!-- HỘP THOẠI CHỌN CHẾ ĐỘ XÓA TIN NHẮN (ĐƠN HOẶC NHIỀU DÒNG) -->
-<div *ngIf="showDeleteMessagesModal" class="sys-sheet-scrim" (click)="closeDeleteMessagesModal()">
-  <div class="sys-sheet-dialog compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <button type="button" class="sheet-nav-btn" [disabled]="isDeletingMessages" (click)="closeDeleteMessagesModal()">Hủy</button>
-      <h2 class="sys-sheet-title">
-        {{ pendingDeleteMessageIds.length === 1 ? 'Xóa dòng tin nhắn' : ('Xóa ' + pendingDeleteMessageIds.length + ' tin nhắn') }}
-      </h2>
-      <span class="sheet-nav-spacer"></span>
-    </header>
-    <div class="sys-sheet-body">
-      <p class="small muted-text mb-3">
-        Chọn cách xóa cho {{ pendingDeleteMessageIds.length }} dòng tin nhắn đã đánh dấu:
-      </p>
-
-      <div class="d-flex flex-column gap-2">
-        <button
-          *ngIf="canDeletePendingForEveryone"
-          type="button"
-          class="delete-mode-btn danger"
-          [disabled]="isDeletingMessages"
-          (click)="confirmDeleteMessages('FOR_EVERYONE')">
-          <i class="bi bi-globe2 fs-5"></i>
-          <div class="text-start flex-grow-1">
-            <div class="fw-semibold">Thu hồi / Xóa với mọi người</div>
-            <div class="extra-small opacity-75">Xóa vĩnh viễn trên mọi thiết bị trong cuộc trò chuyện này</div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          class="delete-mode-btn"
-          [disabled]="isDeletingMessages"
-          (click)="confirmDeleteMessages('FOR_ME')">
-          <i class="bi bi-eye-slash fs-5"></i>
-          <div class="text-start flex-grow-1">
-            <div class="fw-semibold">Xóa ở phía tôi</div>
-            <div class="extra-small muted-text">Chỉ ẩn các dòng tin nhắn này trên tài khoản của bạn</div>
-          </div>
-        </button>
-
-        <div *ngIf="!canDeletePendingForEveryone && activeChat?.isGroup" class="extra-small muted-text px-1 mt-1">
-          Trong nhóm trò chuyện, bạn chỉ thu hồi với mọi người được các tin nhắn do chính mình gửi (Quản trị viên nhóm thu hồi được mọi tin nhắn).
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- SHEET / MODAL: THAM GIA NHÓM BẰNG LIÊN KẾT HOẶC MÃ MỜI -->
-<div *ngIf="showJoinGroupModal" class="sys-sheet-scrim" (click)="closeJoinGroupModal()">
-  <div class="sys-sheet-dialog compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-    <div class="sheet-grabber d-md-none"></div>
-    <header class="sys-sheet-header">
-      <span class="sheet-nav-spacer"></span>
-      <h2 class="sys-sheet-title">Tham gia nhóm</h2>
-      <button type="button" class="sheet-nav-btn done" (click)="closeJoinGroupModal()">Đóng</button>
-    </header>
-    <div class="sys-sheet-body">
-      <form (ngSubmit)="previewGroupInvite()" class="d-flex gap-2">
-        <input
-          type="text"
-          class="sys-input no-icon flex-grow-1"
-          name="joinInviteInput"
-          [(ngModel)]="joinInviteInput"
-          placeholder="Dán link .../join/grp_... hoặc mã mời">
-        <button type="submit" class="sys-pill-btn secondary px-3 flex-shrink-0" [disabled]="!joinInviteInput.trim() || isLoadingJoinPreview">
-          {{ isLoadingJoinPreview ? '...' : 'Kiểm tra' }}
-        </button>
-      </form>
-
-      <div *ngIf="isLoadingJoinPreview" class="text-center py-3 small muted-text">
-        Đang kiểm tra thông tin nhóm...
-      </div>
-
-      <div
-        *ngIf="joinGroupFeedback"
-        class="sys-banner"
-        [class.sys-banner-info]="!joinGroupIsError"
-        [class.sys-banner-danger]="joinGroupIsError">
-        <i class="bi" [ngClass]="joinGroupIsError ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill'"></i>
-        <span>{{ joinGroupFeedback }}</span>
-      </div>
-
-      <div *ngIf="joinInvitePreview" class="inset-card join-preview-card">
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <img src="/avatars/avatar-purple.svg" [alt]="joinInvitePreview.name" class="cell-avatar flex-shrink-0">
-          <div class="min-w-0 flex-grow-1">
-            <h3 class="inspector-name text-truncate mb-1">{{ joinInvitePreview.name }}</h3>
-            <div class="d-flex align-items-center flex-wrap gap-1">
-              <span class="group-vis-chip" [class.private]="joinInvitePreview.groupVisibility === 'PRIVATE'">
-                <i class="bi me-1" [ngClass]="joinInvitePreview.groupVisibility === 'PRIVATE' ? 'bi-shield-lock-fill' : 'bi-globe2'"></i>
-                {{ joinInvitePreview.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}
+          <h3 class="drawer-entity-name">{{ chat.name }}</h3>
+          @if (chat.targetUsername) {
+            <div class="item-meta">&#64;{{ chat.targetUsername }}</div>
+          }
+          <div class="drawer-badges">
+            <span class="tag-pill" [class.success]="chat.online && !chat.isGroup">
+              {{ chat.statusText || (chat.online ? 'Trực tuyến' : 'Ngoại tuyến') }}
+            </span>
+            @if (chat.isGroup) {
+              <span class="tag-pill" [class.warning]="chat.groupVisibility === 'PRIVATE'">
+                <app-icon [name]="chat.groupVisibility === 'PRIVATE' ? 'lock' : 'globe'" [size]="12" />
+                <span>{{ chat.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}</span>
               </span>
-              <span class="presence-chip tabular-nums">{{ joinInvitePreview.memberCount }} thành viên</span>
+            }
+          </div>
+
+          <div class="quick-actions-grid">
+            <button type="button" class="quick-btn" [class.active]="chat.isMuted" (click)="toggleMuteChat()">
+              <app-icon [name]="chat.isMuted ? 'bell-off' : 'bell'" [size]="17" />
+              <span>{{ chat.isMuted ? 'Đã tắt' : 'Thông báo' }}</span>
+            </button>
+            <button type="button" class="quick-btn" [class.active]="chat.isPinned" (click)="togglePinChat()">
+              <app-icon name="pin" [size]="17" />
+              <span>{{ chat.isPinned ? 'Đã ghim' : 'Ghim' }}</span>
+            </button>
+            @if (chat.isGroup && chat.inviteCode) {
+              <button type="button" class="quick-btn" (click)="copyGroupShareLink(chat)">
+                <app-icon name="link" [size]="17" />
+                <span>Sao chép link</span>
+              </button>
+            } @else {
+              <button type="button" class="quick-btn" (click)="openCreateGroupModal()">
+                <app-icon name="users" [size]="17" />
+                <span>Lập nhóm</span>
+              </button>
+            }
+          </div>
+        </section>
+
+        <!-- QUẢN LÝ LIÊN KẾT MỜI & LOẠI NHÓM -->
+        @if (chat.isGroup) {
+          <section class="drawer-card">
+            <div class="card-head">
+              <h4 class="card-title">Chế độ &amp; Liên kết mời</h4>
+              <span class="role-badge" [ngClass]="groupRoleBadgeClass(chat.currentUserRole)">
+                {{ formatGroupRoleLabel(chat.currentUserRole) }}
+              </span>
+            </div>
+
+            @if (isActiveGroupLeader(chat)) {
+              <div class="segmented-control" role="group" aria-label="Chọn chế độ nhóm">
+                <button
+                  type="button"
+                  class="seg-option"
+                  [class.active]="chat.groupVisibility !== 'PRIVATE'"
+                  [disabled]="isUpdatingGroupSettings"
+                  (click)="changeActiveGroupVisibility('PUBLIC')">
+                  <app-icon name="globe" [size]="14" />
+                  <span>Công khai</span>
+                </button>
+                <button
+                  type="button"
+                  class="seg-option"
+                  [class.active]="chat.groupVisibility === 'PRIVATE'"
+                  [disabled]="isUpdatingGroupSettings"
+                  (click)="changeActiveGroupVisibility('PRIVATE')">
+                  <app-icon name="lock" [size]="14" />
+                  <span>Riêng tư</span>
+                </button>
+              </div>
+            }
+
+            <p class="helper-note">
+              {{ chat.groupVisibility === 'PRIVATE'
+                ? 'Nhóm riêng tư: người mở link cần Trưởng nhóm hoặc Phó nhóm xác thực.'
+                : 'Nhóm công khai: người mở link có thể bấm tham gia ngay.' }}
+            </p>
+
+            @if (chat.inviteCode) {
+              <div class="invite-code-bar">
+                <span class="invite-url mono-text truncate">{{ getGroupShareUrl(chat) }}</span>
+                <div class="invite-btns">
+                  <button
+                    type="button"
+                    class="ui-icon-btn sm"
+                    title="Sao chép liên kết"
+                    aria-label="Sao chép liên kết nhóm"
+                    (click)="copyGroupShareLink(chat)">
+                    <app-icon name="copy" [size]="15" />
+                  </button>
+                  @if (canModerateActiveGroup(chat)) {
+                    <button
+                      type="button"
+                      class="ui-icon-btn sm"
+                      title="Làm mới liên kết"
+                      aria-label="Tạo mới liên kết mời"
+                      [disabled]="isUpdatingGroupSettings"
+                      (click)="regenerateActiveGroupInviteLink()">
+                      <app-icon name="refresh" [size]="15" />
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
+
+        <!-- DUYỆT YÊU CẦU THAM GIA NHÓM RIÊNG -->
+        @if (chat.isGroup && canModerateActiveGroup(chat) && (chat.groupVisibility === 'PRIVATE' || (chat.pendingJoinRequests || []).length > 0)) {
+          <section class="drawer-card">
+            <div class="card-head">
+              <h4 class="card-title">Yêu cầu tham gia ({{ (chat.pendingJoinRequests || []).length }})</h4>
+              <button
+                type="button"
+                class="ui-icon-btn sm"
+                aria-label="Làm mới danh sách yêu cầu"
+                (click)="loadPendingJoinRequestsForGroup(chat)">
+                <app-icon name="refresh" [size]="15" />
+              </button>
+            </div>
+
+            @if (!(chat.pendingJoinRequests || []).length) {
+              <p class="helper-note">Chưa có yêu cầu nào đang chờ xác thực.</p>
+            } @else {
+              <div class="stack-sm">
+                @for (req of chat.pendingJoinRequests; track req.id) {
+                  <div class="request-card">
+                    <div class="request-person">
+                      <img [src]="resolveAvatarUrl(req.avatarUrl)" [alt]="req.fullName || req.username" width="34" height="34" loading="lazy" class="avatar-sm">
+                      <div class="min-w-0">
+                        <div class="item-title truncate">{{ req.fullName || req.username }}</div>
+                        <div class="item-meta truncate">&#64;{{ req.username }}</div>
+                      </div>
+                    </div>
+                    <div class="request-actions">
+                      <button type="button" class="ui-btn ui-btn-primary sm" (click)="approveJoinRequestItem(req)">Duyệt</button>
+                      <button type="button" class="ui-btn ui-btn-secondary sm" (click)="rejectJoinRequestItem(req)">Từ chối</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- DANH SÁCH THÀNH VIÊN NHÓM -->
+        @if (chat.isGroup) {
+          <section class="drawer-card">
+            <div class="card-head">
+              <h4 class="card-title">Thành viên ({{ (chat.groupMembers || []).length || chat.memberCount || 0 }})</h4>
+              <button type="button" class="ui-icon-btn sm" aria-label="Làm mới thành viên" (click)="loadGroupMembers(chat)">
+                <app-icon name="refresh" [size]="15" />
+              </button>
+            </div>
+
+            @if (!chat.groupMembers || chat.groupMembers.length === 0) {
+              <p class="helper-note">Đang tải danh sách thành viên...</p>
+            } @else {
+              <div class="members-list">
+                @for (member of chat.groupMembers; track member.id) {
+                  <div class="member-row">
+                    <div class="avatar-wrap">
+                      <img [src]="resolveAvatarUrl(member.avatarUrl)" [alt]="member.fullName || member.username" width="34" height="34" loading="lazy" class="avatar-sm">
+                      @if (member.isOnline) {
+                        <span class="status-dot sm" [ngClass]="presenceDotClass(member.isOnline, member.presenceStatus)" aria-hidden="true"></span>
+                      }
+                    </div>
+
+                    <div class="min-w-0 flex-1">
+                      <div class="member-name-line">
+                        <span class="item-title truncate">{{ member.fullName || member.username }}</span>
+                        @if (isCurrentUserMember(member)) {
+                          <span class="self-label">(Bạn)</span>
+                        }
+                      </div>
+                      <div class="member-sub-line">
+                        <span class="item-meta truncate">&#64;{{ member.username }}</span>
+                        <span class="role-badge" [ngClass]="groupRoleBadgeClass(member.role)">
+                          {{ formatGroupRoleLabel(member.role) }}
+                        </span>
+                      </div>
+                    </div>
+
+                    @if (!isCurrentUserMember(member)) {
+                      <div class="member-controls">
+                        @if (isActiveGroupLeader(chat)) {
+                          <button
+                            type="button"
+                            class="ui-icon-btn sm"
+                            [title]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'Gỡ Phó nhóm' : 'Bổ nhiệm Phó nhóm'"
+                            [attr.aria-label]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'Gỡ vai trò Phó nhóm của ' + (member.fullName || member.username) : 'Bổ nhiệm ' + (member.fullName || member.username) + ' làm Phó nhóm'"
+                            (click)="toggleDeputyRoleForMember(member)">
+                            <app-icon [name]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'shield-minus' : 'shield-plus'" [size]="15" />
+                          </button>
+                          <button
+                            type="button"
+                            class="ui-icon-btn sm"
+                            title="Chuyển quyền Trưởng nhóm"
+                            [attr.aria-label]="'Chuyển quyền Trưởng nhóm cho ' + (member.fullName || member.username)"
+                            (click)="transferLeadershipToMember(member)">
+                            <app-icon name="award" [size]="15" />
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="ui-icon-btn sm"
+                          [title]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng' : 'Gửi lời mời kết bạn'"
+                          [attr.aria-label]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng với ' + (member.fullName || member.username) : 'Kết bạn với ' + (member.fullName || member.username)"
+                          (click)="interactWithGroupMember(member)">
+                          <app-icon [name]="isMemberAlreadyFriend(member.id) ? 'message' : 'user-plus'" [size]="15" />
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- THÔNG TIN CÁ NHÂN KHI CHAT 1-1 -->
+        @if (!chat.isGroup) {
+          <section class="drawer-card">
+            <h4 class="card-title mb-2">Thông tin liên hệ</h4>
+            <dl class="meta-list">
+              <div class="meta-row">
+                <dt>Giới tính</dt>
+                <dd>{{ chat.gender || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Ngày sinh</dt>
+                <dd class="tabular-nums">{{ chat.dob || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Điện thoại</dt>
+                <dd class="tabular-nums">{{ chat.phone || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Email</dt>
+                <dd class="truncate">{{ chat.email || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row stacked">
+                <dt>Giới thiệu</dt>
+                <dd>{{ chat.bio || 'Chưa cập nhật giới thiệu.' }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
+
+        <!-- PHƯƠNG TIỆN ĐÃ CHIA SẺ -->
+        <section class="drawer-card">
+          <h4 class="card-title mb-2">Ảnh &amp; Video ({{ (chat.sharedMedia || []).length }})</h4>
+          @if (!(chat.sharedMedia || []).length) {
+            <p class="helper-note">Chưa có ảnh hoặc video chia sẻ.</p>
+          } @else {
+            <div class="media-grid">
+              @for (media of chat.sharedMedia; track media.url) {
+                @if (media.kind === 'IMAGE') {
+                  <button type="button" class="grid-media-btn" (click)="openLightbox(media.url, 'IMAGE')" aria-label="Xem ảnh chia sẻ">
+                    <img [src]="media.url" alt="" width="120" height="120" loading="lazy" decoding="async">
+                  </button>
+                } @else {
+                  <button type="button" class="grid-media-btn video" (click)="openLightbox(media.url, 'VIDEO')" aria-label="Xem video chia sẻ">
+                    <video [src]="media.url" preload="metadata" muted></video>
+                    <span class="video-overlay"><app-icon name="play" [size]="16" /></span>
+                  </button>
+                }
+              }
+            </div>
+          }
+        </section>
+
+        <!-- TỆP ĐÍNH KÈM ĐÃ CHIA SẺ -->
+        <section class="drawer-card">
+          <h4 class="card-title mb-2">Tệp đính kèm ({{ chat.sharedFiles.length }})</h4>
+          @if (chat.sharedFiles.length === 0) {
+            <p class="helper-note">Chưa có tệp tài liệu nào.</p>
+          } @else {
+            <div class="stack-sm">
+              @for (file of chat.sharedFiles; track $index) {
+                <div class="file-row">
+                  <app-icon name="file" [size]="17" class="accent-fg" />
+                  <div class="min-w-0 flex-1">
+                    <div class="item-title truncate">{{ file.name }}</div>
+                    <div class="item-meta mono-text tabular-nums">{{ file.size }} · {{ file.date }}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="ui-icon-btn sm"
+                    (click)="downloadSharedFile(file)"
+                    [attr.aria-label]="'Tải xuống ' + file.name">
+                    <app-icon name="download" [size]="15" />
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- TÁC VỤ QUẢN TRỊ / NGUY HIỂM -->
+        <section class="drawer-card danger-actions">
+          @if (!chat.isGroup && chat.isFriend !== false) {
+            <button type="button" class="action-list-btn danger" (click)="unfriendActiveChat()">
+              <app-icon name="user-minus" [size]="16" />
+              <span>Hủy kết bạn</span>
+            </button>
+          }
+          @if (!chat.isGroup && chat.isFriend === false && chat.friendshipStatus !== 'PENDING') {
+            <button type="button" class="action-list-btn accent" (click)="sendFriendRequestFromChat(chat.targetUserId, chat.name)">
+              <app-icon name="user-plus" [size]="16" />
+              <span>Kết bạn lại</span>
+            </button>
+          }
+          <button type="button" class="action-list-btn danger" (click)="clearChatHistory()">
+            <app-icon [name]="chat.isGroup && !isActiveGroupLeader(chat) ? 'logout' : 'trash'" [size]="16" />
+            <span>{{ chat.isGroup ? (isActiveGroupLeader(chat) ? 'Giải tán nhóm trò chuyện' : 'Rời khỏi nhóm') : 'Xóa cuộc trò chuyện' }}</span>
+          </button>
+          @if (!chat.isGroup) {
+            <button type="button" class="action-list-btn danger" (click)="toggleBlockChat()">
+              <app-icon name="slash" [size]="16" />
+              <span>{{ chat.isBlocked ? 'Bỏ chặn người dùng' : 'Chặn người dùng' }}</span>
+            </button>
+          }
+        </section>
+      </div>
+    </aside>
+  }
+</div>
+
+<!-- ======================================================== -->
+<!-- DIALOG: HỒ SƠ CÁ NHÂN & TRẠNG THÁI HOẠT ĐỘNG             -->
+<!-- ======================================================== -->
+@if (showProfileModal) {
+  <div class="modal-scrim" (click)="closeProfileModal()">
+    <div class="modal-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title">
+      <header class="modal-header">
+        @if (isEditingProfile) {
+          <button type="button" class="text-link" (click)="cancelEditProfile()">Hủy</button>
+        } @else {
+          <span class="header-spacer"></span>
+        }
+        <h2 id="profile-dialog-title" class="modal-title">{{ isEditingProfile ? 'Chỉnh sửa hồ sơ' : 'Hồ sơ cá nhân' }}</h2>
+        @if (!isEditingProfile) {
+          <button type="button" class="text-link" (click)="closeProfileModal()">Đóng</button>
+        } @else {
+          <button type="button" class="text-link" [disabled]="isSavingProfile" (click)="saveProfile()">
+            {{ isSavingProfile ? 'Đang lưu...' : 'Lưu' }}
+          </button>
+        }
+      </header>
+
+      <div class="modal-body">
+        @if (profileSaveSuccess) {
+          <div class="ui-alert ui-alert-success" role="status">
+            <app-icon name="check-circle" [size]="16" />
+            <span>Đã đồng bộ hồ sơ cá nhân.</span>
+          </div>
+        }
+
+        @if (!isEditingProfile) {
+          <div class="profile-summary">
+            <div class="avatar-wrap">
+              <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" width="72" height="72" class="avatar-xl">
+              <span class="status-dot lg" [ngClass]="myPresenceDotClass()" aria-hidden="true"></span>
+            </div>
+            <h3 class="drawer-entity-name">{{ currentUser.displayName }}</h3>
+            <div class="item-meta mb-2">&#64;{{ currentUser.username }}</div>
+            <button type="button" class="ui-btn ui-btn-secondary sm" (click)="startEditProfile()">
+              <app-icon name="edit" [size]="14" />
+              <span>Chỉnh sửa thông tin</span>
+            </button>
+          </div>
+
+          <section class="drawer-card">
+            <h4 class="card-title mb-2">Trạng thái hoạt động</h4>
+            <div class="presence-grid" role="radiogroup" aria-label="Chọn trạng thái hoạt động">
+              @for (opt of presenceOptions; track opt.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="presence-option"
+                  [class.active]="normalizePresenceStatus(currentUser.presenceStatus) === opt.value"
+                  [attr.aria-checked]="normalizePresenceStatus(currentUser.presenceStatus) === opt.value"
+                  (click)="changeMyPresence(opt.value)">
+                  <span class="presence-swatch" [ngClass]="opt.dotClass" aria-hidden="true"></span>
+                  <span class="truncate">{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </section>
+
+          <section class="drawer-card">
+            <dl class="meta-list">
+              <div class="meta-row">
+                <dt>Email</dt>
+                <dd class="truncate">{{ currentUser.email || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Điện thoại</dt>
+                <dd class="tabular-nums">{{ currentUser.phone || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Giới tính</dt>
+                <dd>{{ currentUser.gender || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row">
+                <dt>Ngày sinh</dt>
+                <dd class="tabular-nums">{{ currentUser.dob || 'Chưa cập nhật' }}</dd>
+              </div>
+              <div class="meta-row stacked">
+                <dt>Giới thiệu</dt>
+                <dd>{{ currentUser.bio || 'Chưa cập nhật giới thiệu.' }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <div class="modal-footer-stack">
+            <button type="button" class="ui-btn ui-btn-secondary block" (click)="toggleTheme()">
+              <app-icon [name]="isDarkMode ? 'sun' : 'moon'" [size]="16" />
+              <span>Giao diện: {{ isDarkMode ? 'Tối (Dark)' : 'Sáng (Light)' }}</span>
+            </button>
+            <button type="button" class="ui-btn ui-btn-danger-soft block" (click)="onLogout()">
+              <app-icon name="logout" [size]="16" />
+              <span>Đăng xuất tài khoản</span>
+            </button>
+          </div>
+        } @else {
+          <div class="avatar-picker-block">
+            <img [src]="resolveAvatarUrl(editFormData.avatar)" alt="Ảnh đại diện đang chọn" width="68" height="68" class="avatar-xl">
+            <div class="preset-row" role="group" aria-label="Chọn ảnh đại diện mặc định">
+              @for (avt of presetAvatars; track avt) {
+                <button
+                  type="button"
+                  class="preset-avatar-btn"
+                  [class.selected]="editFormData.avatar === avt"
+                  (click)="selectPresetAvatar(avt)"
+                  aria-label="Chọn mẫu ảnh đại diện">
+                  <img [src]="avt" alt="" width="36" height="36">
+                </button>
+              }
+            </div>
+            <label class="ui-btn ui-btn-secondary sm">
+              <app-icon name="camera" [size]="15" />
+              <span>{{ isUploadingAvatar ? 'Đang tải ảnh...' : 'Tải ảnh từ thiết bị' }}</span>
+              <input type="file" [disabled]="isUploadingAvatar" (change)="onAvatarFileChange($event)" accept="image/*" hidden>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label for="prof-name" class="field-label">Tên hiển thị</label>
+            <input id="prof-name" type="text" class="ui-input" [(ngModel)]="editFormData.displayName" placeholder="Nhập họ và tên">
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label for="prof-email" class="field-label">Email</label>
+              <input id="prof-email" type="email" inputmode="email" class="ui-input" [(ngModel)]="editFormData.email" placeholder="ten@domain.com">
+            </div>
+            <div class="field-group">
+              <label for="prof-phone" class="field-label">Số điện thoại</label>
+              <input id="prof-phone" type="tel" inputmode="tel" class="ui-input tabular-nums" [(ngModel)]="editFormData.phone" placeholder="0912 345 678">
             </div>
           </div>
-        </div>
 
-        <p class="small muted-text mb-3">
-          {{ joinInvitePreview.groupVisibility === 'PRIVATE'
-            ? 'Đây là nhóm riêng tư. Yêu cầu tham gia của bạn sẽ được gửi tới Trưởng nhóm hoặc Phó nhóm xác thực trước khi vào phòng trò chuyện.'
-            : 'Đây là nhóm công khai. Bạn có thể tham gia ngay lập tức vào cuộc trò chuyện.' }}
-        </p>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label for="prof-gender" class="field-label">Giới tính</label>
+              <select id="prof-gender" class="ui-input" [(ngModel)]="editFormData.gender">
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="prof-dob" class="field-label">Ngày sinh</label>
+              <input id="prof-dob" type="date" class="ui-input tabular-nums" [(ngModel)]="editFormData.dob">
+            </div>
+          </div>
 
-        <button
-          *ngIf="joinInvitePreview.alreadyMember"
-          type="button"
-          class="sys-pill-btn primary w-100"
-          (click)="submitJoinGroupFromModal()">
-          <i class="bi bi-chat-dots me-2"></i>Mở cuộc trò chuyện nhóm
-        </button>
-
-        <button
-          *ngIf="!joinInvitePreview.alreadyMember && joinInvitePreview.joinStatus === 'PENDING'"
-          type="button"
-          class="sys-pill-btn secondary w-100"
-          disabled>
-          <i class="bi bi-hourglass-split me-2"></i>Đang chờ Trưởng / Phó nhóm phê duyệt
-        </button>
-
-        <button
-          *ngIf="!joinInvitePreview.alreadyMember && joinInvitePreview.joinStatus !== 'PENDING'"
-          type="button"
-          class="sys-pill-btn primary w-100"
-          [disabled]="isSubmittingJoinGroup"
-          (click)="submitJoinGroupFromModal()">
-          <i class="bi me-2" [ngClass]="joinInvitePreview.groupVisibility === 'PRIVATE' ? 'bi-send-check' : 'bi-person-check-fill'"></i>
-          {{ isSubmittingJoinGroup
-            ? 'Đang xử lý...'
-            : (joinInvitePreview.groupVisibility === 'PRIVATE' ? 'Gửi yêu cầu tham gia' : 'Tham gia nhóm ngay') }}
-        </button>
+          <div class="field-group mb-0">
+            <label for="prof-bio" class="field-label">Giới thiệu</label>
+            <textarea id="prof-bio" rows="3" class="ui-input" [(ngModel)]="editFormData.bio" placeholder="Viết vài dòng giới thiệu..."></textarea>
+          </div>
+        }
       </div>
     </div>
   </div>
-</div>
+}
 
-<!-- FLOATING TOAST / SNACKBAR -->
-<div *ngIf="toastMessage" class="sys-snackbar" role="status" aria-live="polite">
-  <span>{{ toastMessage }}</span>
+<!-- ======================================================== -->
+<!-- DIALOG: TIN NHẮN MỚI                                     -->
+<!-- ======================================================== -->
+@if (showComposeModal) {
+  <div class="modal-scrim" (click)="closeComposeModal()">
+    <div class="modal-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="compose-dialog-title">
+      <header class="modal-header">
+        <span class="header-spacer"></span>
+        <h2 id="compose-dialog-title" class="modal-title">Tin nhắn mới</h2>
+        <button type="button" class="text-link" (click)="closeComposeModal()">Đóng</button>
+      </header>
+      <div class="modal-body">
+        <div class="menu-card">
+          <button type="button" class="menu-row-btn" (click)="openCreateGroupFromCompose()">
+            <span class="menu-row-icon"><app-icon name="users" [size]="17" /></span>
+            <span class="menu-row-label">Tạo nhóm trò chuyện mới</span>
+            <app-icon name="chevron-right" [size]="16" class="muted-fg" />
+          </button>
+          <button type="button" class="menu-row-btn" (click)="openJoinGroupFromCompose()">
+            <span class="menu-row-icon"><app-icon name="link" [size]="17" /></span>
+            <span class="menu-row-label">Tham gia nhóm bằng liên kết / mã mời</span>
+            <app-icon name="chevron-right" [size]="16" class="muted-fg" />
+          </button>
+          <button type="button" class="menu-row-btn" (click)="openAddFriendFromCompose()">
+            <span class="menu-row-icon"><app-icon name="user-plus" [size]="17" /></span>
+            <span class="menu-row-label">Thêm bạn bè mới</span>
+            <app-icon name="chevron-right" [size]="16" class="muted-fg" />
+          </button>
+        </div>
+
+        <h3 class="section-title">Bạn bè trong danh bạ ({{ contacts.length }})</h3>
+        @if (contacts.length === 0) {
+          <p class="helper-note">Chưa có bạn bè nào. Chọn "Thêm bạn bè mới" ở trên để tìm kiếm.</p>
+        } @else {
+          <div class="menu-card">
+            @for (contact of contacts; track contact.id) {
+              <button type="button" class="menu-row-btn" (click)="selectContactFromCompose(contact)">
+                <img [src]="contact.avatar" [alt]="contact.name" width="34" height="34" loading="lazy" class="avatar-sm">
+                <span class="min-w-0 flex-1 text-left">
+                  <span class="item-title truncate d-block">{{ contact.name }}</span>
+                  <span class="item-meta truncate d-block">{{ contact.department }}</span>
+                </span>
+                <app-icon name="message" [size]="16" class="accent-fg" />
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ======================================================== -->
+<!-- DIALOG: TẠO NHÓM TRÒ CHUYỆN MỚI                          -->
+<!-- ======================================================== -->
+@if (showCreateGroupModal) {
+  <div class="modal-scrim" (click)="closeCreateGroupModal()">
+    <div class="modal-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="create-group-title">
+      <header class="modal-header">
+        <button type="button" class="text-link" (click)="closeCreateGroupModal()">Hủy</button>
+        <h2 id="create-group-title" class="modal-title">Tạo nhóm mới</h2>
+        <button type="button" class="text-link" [disabled]="isCreatingGroup" (click)="createGroupChat()">
+          {{ isCreatingGroup ? 'Đang tạo...' : 'Tạo nhóm' }}
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="new-group-name" class="field-label">Tên nhóm trò chuyện</label>
+          <input
+            id="new-group-name"
+            type="text"
+            class="ui-input"
+            [(ngModel)]="groupNameInput"
+            placeholder="Ví dụ: Nhóm Dự Án Phần Mềm">
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Chế độ tham gia qua liên kết</span>
+          <div class="vis-selector" role="radiogroup" aria-label="Loại nhóm">
+            <button
+              type="button"
+              role="radio"
+              class="vis-card"
+              [class.active]="groupVisibilityInput === 'PUBLIC'"
+              [attr.aria-checked]="groupVisibilityInput === 'PUBLIC'"
+              (click)="groupVisibilityInput = 'PUBLIC'">
+              <div class="vis-card-head">
+                <app-icon name="globe" [size]="16" />
+                <span>Nhóm công khai</span>
+              </div>
+              <span class="vis-card-desc">Ai có liên kết đều vào thẳng nhóm</span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              class="vis-card"
+              [class.active]="groupVisibilityInput === 'PRIVATE'"
+              [attr.aria-checked]="groupVisibilityInput === 'PRIVATE'"
+              (click)="groupVisibilityInput = 'PRIVATE'">
+              <div class="vis-card-head">
+                <app-icon name="lock" [size]="16" />
+                <span>Nhóm riêng tư</span>
+              </div>
+              <span class="vis-card-desc">Trưởng / Phó nhóm duyệt yêu cầu</span>
+            </button>
+          </div>
+        </div>
+
+        <h3 class="section-title">Thành viên ban đầu ({{ selectedGroupMemberIds.length }})</h3>
+        @if (contacts.length === 0) {
+          <p class="helper-note">Bạn có thể tạo nhóm ngay và mời thành viên sau bằng liên kết chia sẻ.</p>
+        } @else {
+          <div class="menu-card">
+            @for (contact of contacts; track contact.id) {
+              <label class="checkbox-row">
+                <img [src]="contact.avatar" [alt]="contact.name" width="34" height="34" loading="lazy" class="avatar-sm">
+                <span class="min-w-0 flex-1">
+                  <span class="item-title truncate d-block">{{ contact.name }}</span>
+                  <span class="item-meta truncate d-block">{{ contact.department }}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  [checked]="selectedGroupMemberIds.includes(contact.id)"
+                  (change)="toggleGroupMemberSelection(contact)">
+              </label>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ======================================================== -->
+<!-- DIALOG: TÌM & KẾT BẠN                                    -->
+<!-- ======================================================== -->
+@if (showAddFriendModal) {
+  <div class="modal-scrim" (click)="closeAddFriendModal()">
+    <div class="modal-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="add-friend-title">
+      <header class="modal-header">
+        <span class="header-spacer"></span>
+        <h2 id="add-friend-title" class="modal-title">Thêm bạn bè</h2>
+        <button type="button" class="text-link" (click)="closeAddFriendModal()">Đóng</button>
+      </header>
+      <div class="modal-body">
+        <form (ngSubmit)="searchUsersForFriend()" class="inline-form">
+          <label for="friend-search-field" class="sr-only">Tìm tên hoặc username</label>
+          <input
+            id="friend-search-field"
+            type="search"
+            class="ui-input flex-1"
+            name="friendSearchKeyword"
+            [(ngModel)]="friendSearchKeyword"
+            placeholder="Nhập họ tên hoặc @username...">
+          <button type="submit" class="ui-btn ui-btn-primary">Tìm</button>
+        </form>
+
+        @if (friendActionMessage) {
+          <div
+            class="ui-alert"
+            [class.ui-alert-info]="!friendActionIsError"
+            [class.ui-alert-error]="friendActionIsError"
+            [attr.role]="friendActionIsError ? 'alert' : 'status'">
+            <app-icon [name]="friendActionIsError ? 'alert-circle' : 'check-circle'" [size]="16" />
+            <span>{{ friendActionMessage }}</span>
+          </div>
+        }
+
+        @if (!hasSearchedFriends && !friendSearchLoading) {
+          <p class="helper-note text-center py-3">Nhập họ tên hoặc &#64;username để tìm người dùng trên hệ thống.</p>
+        }
+
+        @if (friendSearchLoading) {
+          <p class="helper-note text-center py-3">Đang tìm kiếm...</p>
+        }
+
+        @if (hasSearchedFriends && !friendSearchLoading && friendSearchResults.length === 0) {
+          <p class="helper-note text-center py-3">Không tìm thấy tài khoản phù hợp.</p>
+        }
+
+        @if (hasSearchedFriends && friendSearchResults.length > 0) {
+          <div class="menu-card">
+            @for (user of friendSearchResults; track user.id) {
+              <div class="search-user-row">
+                <img [src]="resolveAvatarUrl(user.avatarUrl)" [alt]="user.fullName" width="36" height="36" loading="lazy" class="avatar-sm">
+                <div class="min-w-0 flex-1">
+                  <div class="item-title truncate">{{ user.fullName || user.username }}</div>
+                  <div class="item-meta truncate">&#64;{{ user.username }}</div>
+                </div>
+                @if (!user.isFriend && user.friendshipStatus !== 'PENDING') {
+                  <button type="button" class="ui-btn ui-btn-primary sm" (click)="sendFriendRequestToUser(user)">
+                    Kết bạn
+                  </button>
+                }
+                @if (user.friendshipStatus === 'PENDING' && getSentFriendshipIdForUser(user.id)) {
+                  <button type="button" class="ui-btn ui-btn-secondary sm" (click)="cancelSentRequestFromSearch(user)">
+                    Thu hồi
+                  </button>
+                }
+                @if (user.friendshipStatus === 'PENDING' && !getSentFriendshipIdForUser(user.id)) {
+                  <span class="tag-pill">Chờ bạn duyệt</span>
+                }
+                @if (user.isFriend) {
+                  <span class="tag-pill success">Bạn bè</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ======================================================== -->
+<!-- DIALOG: THAM GIA NHÓM BẰNG LIÊN KẾT HOẶC MÃ MỜI          -->
+<!-- ======================================================== -->
+@if (showJoinGroupModal) {
+  <div class="modal-scrim" (click)="closeJoinGroupModal()">
+    <div class="modal-panel compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="join-group-title">
+      <header class="modal-header">
+        <span class="header-spacer"></span>
+        <h2 id="join-group-title" class="modal-title">Tham gia nhóm</h2>
+        <button type="button" class="text-link" (click)="closeJoinGroupModal()">Đóng</button>
+      </header>
+      <div class="modal-body">
+        <form (ngSubmit)="previewGroupInvite()" class="inline-form">
+          <label for="join-invite-field" class="sr-only">Liên kết hoặc mã mời nhóm</label>
+          <input
+            id="join-invite-field"
+            type="text"
+            class="ui-input flex-1"
+            name="joinInviteInput"
+            [(ngModel)]="joinInviteInput"
+            placeholder="Dán link .../join/grp_... hoặc mã mời">
+          <button type="submit" class="ui-btn ui-btn-secondary" [disabled]="isLoadingJoinPreview">
+            {{ isLoadingJoinPreview ? '...' : 'Kiểm tra' }}
+          </button>
+        </form>
+
+        @if (joinGroupFeedback) {
+          <div
+            class="ui-alert"
+            [class.ui-alert-info]="!joinGroupIsError"
+            [class.ui-alert-error]="joinGroupIsError"
+            [attr.role]="joinGroupIsError ? 'alert' : 'status'">
+            <app-icon [name]="joinGroupIsError ? 'alert-circle' : 'check-circle'" [size]="16" />
+            <span>{{ joinGroupFeedback }}</span>
+          </div>
+        }
+
+        @if (joinInvitePreview; as preview) {
+          <div class="drawer-card">
+            <div class="join-preview-head">
+              <img src="/avatars/group-avatar.svg" [alt]="preview.name" width="48" height="48" class="avatar-md">
+              <div class="min-w-0 flex-1">
+                <h3 class="item-title truncate">{{ preview.name }}</h3>
+                <div class="drawer-badges start mt-1">
+                  <span class="tag-pill" [class.warning]="preview.groupVisibility === 'PRIVATE'">
+                    <app-icon [name]="preview.groupVisibility === 'PRIVATE' ? 'lock' : 'globe'" [size]="12" />
+                    <span>{{ preview.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}</span>
+                  </span>
+                  <span class="tag-pill tabular-nums">{{ preview.memberCount }} thành viên</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="helper-note my-2">
+              {{ preview.groupVisibility === 'PRIVATE'
+                ? 'Nhóm riêng tư yêu cầu Trưởng nhóm hoặc Phó nhóm xác thực trước khi vào phòng trò chuyện.'
+                : 'Nhóm công khai cho phép tham gia trực tiếp ngay khi xác nhận.' }}
+            </p>
+
+            @if (preview.alreadyMember) {
+              <button type="button" class="ui-btn ui-btn-primary block" (click)="submitJoinGroupFromModal()">
+                Mở cuộc trò chuyện nhóm
+              </button>
+            } @else if (preview.joinStatus === 'PENDING') {
+              <button type="button" class="ui-btn ui-btn-secondary block" disabled>
+                <app-icon name="clock" [size]="15" />
+                <span>Đang chờ Trưởng / Phó nhóm phê duyệt</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="ui-btn ui-btn-primary block"
+                [disabled]="isSubmittingJoinGroup"
+                (click)="submitJoinGroupFromModal()">
+                {{ isSubmittingJoinGroup
+                  ? 'Đang xử lý...'
+                  : (preview.groupVisibility === 'PRIVATE' ? 'Gửi yêu cầu tham gia' : 'Tham gia nhóm ngay') }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ======================================================== -->
+<!-- DIALOG: XÓA TIN NHẮN (FOR_ME / FOR_EVERYONE)              -->
+<!-- ======================================================== -->
+@if (showDeleteMessagesModal) {
+  <div class="modal-scrim" (click)="closeDeleteMessagesModal()">
+    <div class="modal-panel compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="delete-msg-title">
+      <header class="modal-header">
+        <button type="button" class="text-link" [disabled]="isDeletingMessages" (click)="closeDeleteMessagesModal()">Hủy</button>
+        <h2 id="delete-msg-title" class="modal-title">
+          {{ pendingDeleteMessageIds.length === 1 ? 'Xóa tin nhắn' : ('Xóa ' + pendingDeleteMessageIds.length + ' tin nhắn') }}
+        </h2>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="modal-body">
+        <p class="helper-note">Chọn phạm vi áp dụng cho {{ pendingDeleteMessageIds.length }} tin nhắn đã chọn:</p>
+
+        <div class="stack-sm">
+          @if (canDeletePendingForEveryone) {
+            <button
+              type="button"
+              class="choice-card danger"
+              [disabled]="isDeletingMessages"
+              (click)="confirmDeleteMessages('FOR_EVERYONE')">
+              <app-icon name="globe" [size]="18" />
+              <span class="min-w-0 flex-1 text-left">
+                <span class="choice-title">Thu hồi với mọi người</span>
+                <span class="choice-desc">Xóa vĩnh viễn khỏi mọi thiết bị trong cuộc trò chuyện</span>
+              </span>
+            </button>
+          }
+
+          <button
+            type="button"
+            class="choice-card"
+            [disabled]="isDeletingMessages"
+            (click)="confirmDeleteMessages('FOR_ME')">
+            <app-icon name="eye-off" [size]="18" />
+            <span class="min-w-0 flex-1 text-left">
+              <span class="choice-title">Xóa ở phía tôi</span>
+              <span class="choice-desc">Chỉ ẩn các dòng tin nhắn này trên tài khoản của bạn</span>
+            </span>
+          </button>
+        </div>
+
+        @if (!canDeletePendingForEveryone && activeChat?.isGroup) {
+          <p class="helper-note">Trong nhóm, thành viên chỉ thu hồi với mọi người được tin nhắn do chính mình gửi (Trưởng nhóm thu hồi được mọi tin nhắn).</p>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- LIGHTBOX XEM ẢNH / VIDEO -->
+@if (lightboxMedia; as media) {
+  <div class="lightbox" (click)="closeLightbox()" role="dialog" aria-modal="true" aria-label="Xem phương tiện">
+    <button type="button" class="lightbox-close" (click)="closeLightbox()" aria-label="Đóng xem trước">
+      <app-icon name="x" [size]="20" />
+    </button>
+    @if (media.kind === 'IMAGE') {
+      <img [src]="media.url" alt="Hình ảnh phóng to" class="lightbox-content" (click)="$event.stopPropagation()">
+    } @else {
+      <video [src]="media.url" controls autoplay playsinline class="lightbox-content" (click)="$event.stopPropagation()"></video>
+    }
+  </div>
+}
+
+<!-- PERSISTENT POLITE LIVE REGION CHO SCREEN READER & TOAST (WCAG 4.1.3) -->
+<div class="toast-region" role="status" aria-live="polite" aria-atomic="true">
+  @if (toastMessage) {
+    <div class="toast-bar">
+      <span>{{ toastMessage }}</span>
+      <button type="button" class="toast-close" (click)="dismissToast()" aria-label="Đóng thông báo">
+        <app-icon name="x" [size]="14" />
+      </button>
+    </div>
+  }
 </div>

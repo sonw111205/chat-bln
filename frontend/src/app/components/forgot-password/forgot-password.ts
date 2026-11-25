@@ -1,36 +1,35 @@
-import { Component, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { IconComponent } from '../ui/icon';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, IconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './forgot-password.html',
   styleUrl: './forgot-password.css'
 })
 export class ForgotPasswordComponent implements OnDestroy {
-  // 1: Nhập email gửi mã OTP
-  // 2: Nhập mã OTP xác thực
-  // 3: Nhập mật khẩu mới
   currentStep: 1 | 2 | 3 = 1;
 
-  email: string = '';
-  otpCode: string = '';
-  newPassword: string = '';
-  confirmNewPassword: string = '';
+  email = '';
+  otpCode = '';
+  newPassword = '';
+  confirmNewPassword = '';
+  showPassword = false;
 
-  errorMessage: string = '';
-  successMessage: string = '';
-  infoMessage: string = '';
-  isRealEmail: boolean = false;
-  isSending: boolean = false;
+  errorMessage = '';
+  successMessage = '';
+  infoMessage = '';
+  isRealEmail = false;
+  isSending = false;
 
-  // Đồng hồ đếm ngược gửi lại OTP
-  countdown: number = 0;
-  private timerInterval: any = null;
+  countdown = 0;
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private router: Router,
@@ -38,140 +37,142 @@ export class ForgotPasswordComponent implements OnDestroy {
     private cdr: ChangeDetectorRef
   ) {}
 
-  ngOnDestroy() {
+  ngOnDestroy(): void {
     this.clearCountdown();
   }
 
-  // BƯỚC 1: GỬI MÃ OTP VỀ GMAIL
-  async onSendOtp() {
+  async onSendOtp(): Promise<void> {
     this.errorMessage = '';
     this.infoMessage = '';
 
     const emailTrim = this.email.trim();
     if (!emailTrim) {
-      this.errorMessage = 'Vui lòng nhập địa chỉ email của bạn!';
+      this.errorMessage = 'Vui lòng nhập địa chỉ email đã đăng ký.';
+      this.cdr.markForCheck();
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailTrim)) {
-      this.errorMessage = 'Địa chỉ email không đúng định dạng!';
+      this.errorMessage = 'Địa chỉ email không đúng định dạng.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.isSending = true;
+    this.cdr.markForCheck();
 
     try {
       const res = await this.authService.sendPasswordResetOtp(emailTrim);
       this.isSending = false;
 
       if (!res.success) {
-        this.errorMessage = res.message || 'Không thể gửi mã xác thực!';
+        this.errorMessage = res.message || 'Không thể gửi mã xác thực.';
+        this.cdr.markForCheck();
         return;
       }
 
       this.isRealEmail = res.isRealEmail;
-      this.infoMessage = res.message || `Mã xác thực đã được gửi đến hộp thư Gmail (${emailTrim}).`;
+      this.infoMessage = res.message || `Đã tạo mã xác thực cho ${emailTrim}.`;
       this.currentStep = 2;
       this.startCountdown(60);
-      this.cdr.detectChanges();
+      this.cdr.markForCheck();
     } catch {
       this.isSending = false;
-      this.errorMessage = 'Có lỗi xảy ra khi gửi mã OTP. Vui lòng thử lại!';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Có lỗi xảy ra khi yêu cầu mã OTP. Vui lòng thử lại.';
+      this.cdr.markForCheck();
     }
   }
 
-  // BƯỚC 2: XÁC THỰC MÃ OTP TỪ GMAIL
-  async onVerifyOtp() {
+  async onVerifyOtp(): Promise<void> {
     this.errorMessage = '';
 
     const otpTrim = this.otpCode.trim();
-    if (!otpTrim) {
-      this.errorMessage = 'Vui lòng nhập mã OTP 6 số!';
-      return;
-    }
-
     if (otpTrim.length !== 6) {
-      this.errorMessage = 'Mã OTP phải có đúng 6 chữ số!';
+      this.errorMessage = 'Vui lòng nhập đúng mã OTP 6 chữ số.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.isSending = true;
+    this.cdr.markForCheck();
     const result = await this.authService.verifyOtpOnServer(this.email, otpTrim);
     this.isSending = false;
 
     if (!result.success) {
-      this.errorMessage = result.message || 'Mã OTP không hợp lệ!';
-      this.cdr.detectChanges();
+      this.errorMessage = result.message || 'Mã OTP không hợp lệ hoặc đã hết hạn.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.clearCountdown();
-    this.infoMessage = 'Mã OTP chính xác! Vui lòng thiết lập mật khẩu mới.';
+    this.infoMessage = 'Đã xác minh mã OTP. Vui lòng nhập mật khẩu mới.';
     this.currentStep = 3;
-    this.cdr.detectChanges();
+    this.cdr.markForCheck();
   }
 
-  // Gửi lại mã OTP
-  async onResendOtp() {
-    if (this.countdown > 0) return;
+  async onResendOtp(): Promise<void> {
+    if (this.countdown > 0 || this.isSending) return;
     await this.onSendOtp();
   }
 
-  // BƯỚC 3: ĐẶT LẠI MẬT KHẨU MỚI
-  async onResetPassword() {
+  async onResetPassword(): Promise<void> {
     this.errorMessage = '';
     this.successMessage = '';
 
     if (!this.newPassword || !this.confirmNewPassword) {
-      this.errorMessage = 'Vui lòng điền đầy đủ cả 2 trường mật khẩu!';
+      this.errorMessage = 'Vui lòng nhập đầy đủ mật khẩu mới và xác nhận.';
+      this.cdr.markForCheck();
       return;
     }
 
     if (this.newPassword.length < 6) {
-      this.errorMessage = 'Mật khẩu mới phải có tối thiểu 6 ký tự!';
+      this.errorMessage = 'Mật khẩu mới cần tối thiểu 6 ký tự.';
+      this.cdr.markForCheck();
       return;
     }
 
     if (this.newPassword !== this.confirmNewPassword) {
-      this.errorMessage = 'Mật khẩu xác nhận không khớp!';
+      this.errorMessage = 'Mật khẩu xác nhận không khớp.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.isSending = true;
+    this.cdr.markForCheck();
     const result = await this.authService.resetPasswordOnServer(this.email, this.otpCode, this.newPassword);
     this.isSending = false;
 
     if (!result.success) {
-      this.errorMessage = result.message || 'Cập nhật mật khẩu thất bại. Vui lòng thử lại!';
-      this.cdr.detectChanges();
+      this.errorMessage = result.message || 'Cập nhật mật khẩu không thành công.';
+      this.cdr.markForCheck();
       return;
     }
 
-    this.successMessage = 'Đặt lại mật khẩu thành công! Đang chuyển về trang Đăng nhập...';
-    this.cdr.detectChanges();
+    this.successMessage = 'Đã cập nhật mật khẩu mới. Đang chuyển về đăng nhập...';
+    this.cdr.markForCheck();
 
     setTimeout(() => {
       this.router.navigate(['/login'], {
         queryParams: { reset: 'success', email: this.email }
       });
-    }, 400);
+    }, 300);
   }
 
-  private startCountdown(seconds: number) {
+  private startCountdown(seconds: number): void {
     this.clearCountdown();
     this.countdown = seconds;
     this.timerInterval = setInterval(() => {
       if (this.countdown > 0) {
         this.countdown--;
+        this.cdr.markForCheck();
       } else {
         this.clearCountdown();
       }
     }, 1000);
   }
 
-  private clearCountdown() {
+  private clearCountdown(): void {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
       this.timerInterval = null;

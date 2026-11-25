@@ -9,10 +9,10 @@ export interface User {
   username: string;
   email: string;
   password?: string;
-  firstName: string;  // Tên
-  lastName: string;   // Họ
-  fullName: string;   // Họ và Tên đầy đủ
-  dob: string;        // Ngày sinh (YYYY-MM-DD)
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  dob: string;
   phone?: string;
   gender?: 'Nam' | 'Nữ' | 'Khác';
   bio?: string;
@@ -29,60 +29,45 @@ export class AuthService {
   private readonly TOKEN_STORAGE_KEY = 'chat_bln_token';
   private readonly OTP_STORAGE_KEY = 'chat_bln_pending_otp';
 
-  // =========================================================================
-  // CẤU HÌNH GỬI EMAIL THẬT QUA EMAILJS
-  // Dán 3 thông số từ https://www.emailjs.com/ vào 3 trường bên dưới:
-  // =========================================================================
   public emailJsConfig = {
-    serviceId: '',   // <-- Dán Service ID của bạn vào đây (VD: 'service_xxxxxx')
-    templateId: '',  // <-- Dán Template ID của bạn vào đây (VD: 'template_xxxxxx')
-    publicKey: ''    // <-- Dán Public Key của bạn vào đây (VD: 'xxxxxx')
+    serviceId: '',
+    templateId: '',
+    publicKey: ''
   };
 
   constructor(private http: HttpClient) {
-    this.initDefaultUsers();
+    this.sanitizeLegacyPlaceholderAvatars();
   }
 
-  // Khởi tạo danh sách người dùng mẫu nếu chưa có trong LocalStorage
-  private initDefaultUsers(): void {
-    const existing = localStorage.getItem(this.USERS_STORAGE_KEY);
-    if (!existing) {
-      const defaultUsers: User[] = [
-        {
-          id: 1,
-          username: 'hieuee111',
-          email: 'hieutham7@gmail.com',
-          password: '123',
-          firstName: 'Hiếu',
-          lastName: 'Nguyễn Trung',
-          fullName: 'Nguyễn Trung Hiếu',
-          dob: '2003-06-18',
-          phone: '0968 888 999',
-          gender: 'Nam',
-          bio: 'Fullstack Web Developer • Thành viên dự án Chat BLN.',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=CurrentUser'
-        },
-        {
-          id: 2,
-          username: 'sonw111205',
-          email: 'sonhn040763@gmail.com',
-          password: '123',
-          firstName: 'Sơn',
-          lastName: 'Nguyễn Văn',
-          fullName: 'Nguyễn Văn Sơn',
-          dob: '2002-08-15',
-          phone: '0912 345 678',
-          gender: 'Nam',
-          bio: 'Backend Developer Java Spring Boot.',
-          avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=SonNguyen'
+  private sanitizeLegacyPlaceholderAvatars(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const profileRaw = localStorage.getItem(this.PROFILE_STORAGE_KEY);
+      if (profileRaw && profileRaw.includes('api.dicebear.com')) {
+        const parsed = JSON.parse(profileRaw);
+        if (typeof parsed?.avatar === 'string' && parsed.avatar.includes('api.dicebear.com')) {
+          parsed.avatar = '/avatars/default-avatar.svg';
+          localStorage.setItem(this.PROFILE_STORAGE_KEY, JSON.stringify(parsed));
         }
-      ];
-      localStorage.setItem(this.USERS_STORAGE_KEY, JSON.stringify(defaultUsers));
-    }
+      }
+      const usersRaw = localStorage.getItem(this.USERS_STORAGE_KEY);
+      if (usersRaw && usersRaw.includes('api.dicebear.com')) {
+        const list = JSON.parse(usersRaw);
+        if (Array.isArray(list)) {
+          const cleaned = list.map(u => ({
+            ...u,
+            avatar: typeof u?.avatar === 'string' && u.avatar.includes('api.dicebear.com')
+              ? '/avatars/default-avatar.svg'
+              : (u?.avatar || '/avatars/default-avatar.svg')
+          }));
+          localStorage.setItem(this.USERS_STORAGE_KEY, JSON.stringify(cleaned));
+        }
+      }
+    } catch {}
   }
 
-  // Lấy toàn bộ danh sách người dùng
   getUsers(): User[] {
+    if (typeof localStorage === 'undefined') return [];
     try {
       const data = localStorage.getItem(this.USERS_STORAGE_KEY);
       return data ? JSON.parse(data) : [];
@@ -91,7 +76,6 @@ export class AuthService {
     }
   }
 
-  // Đăng ký tài khoản mới
   register(user: User): { success: boolean; message?: string } {
     const users = this.getUsers();
 
@@ -109,7 +93,7 @@ export class AuthService {
     const newUser: User = {
       ...user,
       id: Date.now(),
-      fullName: fullName,
+      fullName,
       avatar: user.avatar || '/avatars/default-avatar.svg'
     };
 
@@ -119,20 +103,18 @@ export class AuthService {
     return { success: true };
   }
 
-  // Đăng nhập tài khoản
   login(usernameOrEmail: string, password: string): { success: boolean; message?: string; user?: User } {
     const users = this.getUsers();
     const input = usernameOrEmail.trim().toLowerCase();
 
-    const user = users.find(u => 
-      u.username.toLowerCase() === input || 
-      u.email.toLowerCase() === input
+    const user = users.find(
+      u => u.username.toLowerCase() === input || u.email.toLowerCase() === input
     );
 
     if (!user || user.password !== password) {
-      return { 
-        success: false, 
-        message: 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.' 
+      return {
+        success: false,
+        message: 'Tên tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.'
       };
     }
 
@@ -140,8 +122,8 @@ export class AuthService {
     return { success: true, user };
   }
 
-  // Lấy người dùng đang đăng nhập
   getCurrentUser(): User | null {
+    if (typeof localStorage === 'undefined') return null;
     try {
       const data = localStorage.getItem(this.PROFILE_STORAGE_KEY) || localStorage.getItem(this.CURRENT_USER_KEY);
       return data ? JSON.parse(data) : null;
@@ -150,9 +132,9 @@ export class AuthService {
     }
   }
 
-  // Lưu phiên đăng nhập
   setCurrentUser(user: User): void {
-    localStorage.setItem(this.CURRENT_USER_KEY, JSON.stringify({ 
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(this.CURRENT_USER_KEY, JSON.stringify({
       username: user.username,
       fullName: user.fullName,
       firstName: user.firstName,
@@ -162,8 +144,8 @@ export class AuthService {
     localStorage.setItem(this.PROFILE_STORAGE_KEY, JSON.stringify(user));
   }
 
-  // Cập nhật thông tin hồ sơ (bao gồm avatar) vào danh sách người dùng và phiên hiện tại
   updateUserProfile(updated: Partial<User> & { username: string }): void {
+    if (typeof localStorage === 'undefined') return;
     const users = this.getUsers();
     const index = users.findIndex(
       u => u.username.toLowerCase() === updated.username.toLowerCase()
@@ -179,7 +161,6 @@ export class AuthService {
     }
   }
 
-  // Đăng ký tài khoản mới qua Backend API (/api/auth/register)
   registerApi(user: User): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, {
       username: user.username.trim(),
@@ -194,7 +175,7 @@ export class AuthService {
       tap(res => {
         const users = this.getUsers();
         const exists = users.some(u => u.username.toLowerCase() === res.username.toLowerCase());
-        if (!exists) {
+        if (!exists && typeof localStorage !== 'undefined') {
           users.push({
             ...user,
             id: res.id,
@@ -208,20 +189,24 @@ export class AuthService {
     );
   }
 
-  // Đăng nhập qua Backend API (/api/auth/login)
   loginApi(username: string, password: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, {
       username: username.trim(),
       password
     }).pipe(
       tap(res => {
-        localStorage.setItem(this.TOKEN_STORAGE_KEY, res.token);
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(this.TOKEN_STORAGE_KEY, res.token);
+        }
         const existingLocal = this.getUsers().find(
           u => u.username.toLowerCase() === res.username.toLowerCase()
         );
         const nameParts = (res.fullName || res.username).trim().split(/\s+/);
         const firstName = existingLocal?.firstName || nameParts[nameParts.length - 1] || res.username;
         const lastName = existingLocal?.lastName || nameParts.slice(0, -1).join(' ');
+        const cleanAvatar = existingLocal?.avatar && !existingLocal.avatar.includes('api.dicebear.com')
+          ? existingLocal.avatar
+          : '/avatars/default-avatar.svg';
         const mergedUser: User = {
           id: res.id,
           username: res.username,
@@ -233,19 +218,18 @@ export class AuthService {
           phone: existingLocal?.phone || '',
           gender: existingLocal?.gender || 'Nam',
           bio: existingLocal?.bio || '',
-          avatar: existingLocal?.avatar || '/avatars/default-avatar.svg'
+          avatar: cleanAvatar
         };
         this.setCurrentUser(mergedUser);
       })
     );
   }
 
-  // Lấy token JWT (dùng khi tích hợp API)
   getToken(): string | null {
+    if (typeof localStorage === 'undefined') return null;
     return localStorage.getItem(this.TOKEN_STORAGE_KEY);
   }
 
-  // Đăng xuất (thông báo backend cập nhật offline rồi xóa phiên)
   logout(): void {
     const token = this.getToken();
     if (token) {
@@ -257,12 +241,12 @@ export class AuthService {
   }
 
   clearLocalSession(): void {
+    if (typeof localStorage === 'undefined') return;
     localStorage.removeItem(this.TOKEN_STORAGE_KEY);
     localStorage.removeItem(this.CURRENT_USER_KEY);
     localStorage.removeItem(this.PROFILE_STORAGE_KEY);
   }
 
-  // Gửi mã OTP xác nhận quên mật khẩu (kiểm tra tài khoản thật trên MariaDB Backend)
   async sendPasswordResetOtp(email: string): Promise<{ success: boolean; isRealEmail: boolean; otp?: string; message?: string }> {
     const inputEmail = email.trim();
     let targetEmail = inputEmail;
@@ -290,21 +274,14 @@ export class AuthService {
       };
     }
 
-    const otpRecord = {
-      email: targetEmail,
-      otp: otp,
-      expiredAt: Date.now() + 5 * 60 * 1000
-    };
-    sessionStorage.setItem(this.OTP_STORAGE_KEY, JSON.stringify(otpRecord));
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(this.OTP_STORAGE_KEY, JSON.stringify({
+        email: targetEmail,
+        otp,
+        expiredAt: Date.now() + 5 * 60 * 1000
+      }));
+    }
 
-    // Ghi log vào Console F12 phục vụ kiểm thử / chấm bài khi chưa gắn EmailJS
-    console.log(
-      `%c[Chat BLN] Đã tạo mã OTP cho ${targetEmail}: %c${otp}`,
-      'color: #0d6efd; font-weight: bold;',
-      'color: #198754; font-weight: bold; font-size: 18px;'
-    );
-
-    // 1. Nếu ĐÃ cấu hình EmailJS: Gửi thư thật đến hộp thư Gmail
     if (this.emailJsConfig.serviceId && this.emailJsConfig.templateId && this.emailJsConfig.publicKey) {
       try {
         const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
@@ -320,7 +297,7 @@ export class AuthService {
               to_name: targetName,
               name: targetName,
               otp_code: otp,
-              otp: otp,
+              otp,
               message: `Mã OTP xác thực của bạn là: ${otp}`
             }
           })
@@ -330,20 +307,18 @@ export class AuthService {
           return {
             success: true,
             isRealEmail: true,
-            otp: otp,
-            message: `Mã xác nhận 6 số đã được gửi thành công đến hộp thư Gmail (${targetEmail}).`
+            otp,
+            message: `Mã xác nhận 6 chữ số đã được gửi tới hộp thư (${targetEmail}).`
           };
         }
-      } catch (err) {
-        console.error('Lỗi kết nối EmailJS:', err);
-      }
+      } catch {}
     }
 
     return {
       success: true,
       isRealEmail: false,
-      otp: otp,
-      message: `Mã xác nhận 6 số đã được tạo cho ${targetEmail} (kiểm tra hộp thư hoặc Console F12 trong môi trường dev).`
+      otp,
+      message: `Mã xác thực 6 chữ số cho ${targetEmail}: ${otp} (hiệu lực 5 phút).`
     };
   }
 
@@ -373,7 +348,9 @@ export class AuthService {
         )
       );
       this.resetPassword(email, newPassword);
-      sessionStorage.removeItem(this.OTP_STORAGE_KEY);
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(this.OTP_STORAGE_KEY);
+      }
       return { success: true };
     } catch (err: any) {
       return {
@@ -383,8 +360,10 @@ export class AuthService {
     }
   }
 
-  // Xác minh mã OTP
   verifyOtp(email: string, otp: string): { success: boolean; message?: string } {
+    if (typeof sessionStorage === 'undefined') {
+      return { success: false, message: 'Phiên xác thực không khả dụng.' };
+    }
     try {
       const stored = sessionStorage.getItem(this.OTP_STORAGE_KEY);
       if (!stored) {
@@ -411,15 +390,17 @@ export class AuthService {
     }
   }
 
-  // Đặt lại mật khẩu mới
   resetPassword(email: string, newPassword: string): boolean {
+    if (typeof localStorage === 'undefined') return false;
     const users = this.getUsers();
     const index = users.findIndex(u => u.email.toLowerCase() === email.trim().toLowerCase());
     if (index === -1) return false;
 
     users[index].password = newPassword;
     localStorage.setItem(this.USERS_STORAGE_KEY, JSON.stringify(users));
-    sessionStorage.removeItem(this.OTP_STORAGE_KEY);
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(this.OTP_STORAGE_KEY);
+    }
     return true;
   }
 }

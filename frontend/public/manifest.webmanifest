@@ -1,12 +1,12 @@
 {
   "name": "Chat BLN",
   "short_name": "Chat BLN",
-  "description": "Ứng dụng nhắn tin thời gian thực Chat BLN",
+  "description": "Nền tảng nhắn tin thời gian thực tối giản, hiệu năng cao trên Web, iOS và Android.",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#f2f4f8",
-  "theme_color": "#0066dc",
+  "orientation": "any",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F52BA",
   "icons": [
     {
       "src": "/logo.svg",

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,25 +30,89 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf'
 };
 
-function sendFile(res, filePath, isSpaFallback = false) {
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg']);
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()'
+};
+
+// In-memory compressed asset cache for immutable hashed bundles
+const assetCache = new Map();
+
+function getCachedOrReadAsset(filePath, isImmutable) {
+  if (isImmutable && assetCache.has(filePath)) {
+    return assetCache.get(filePath);
+  }
+  const raw = fs.readFileSync(filePath);
+  const ext = path.extname(filePath).toLowerCase();
+  const shouldCompress = COMPRESSIBLE_EXTS.has(ext) && raw.length >= 512;
+  const entry = {
+    raw,
+    br: shouldCompress
+      ? zlib.brotliCompressSync(raw, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: isImmutable ? 11 : 5 }
+        })
+      : null,
+    gzip: shouldCompress ? zlib.gzipSync(raw, { level: isImmutable ? 9 : 6 }) : null
+  };
+  if (isImmutable && assetCache.size < 256) {
+    assetCache.set(filePath, entry);
+  }
+  return entry;
+}
+
+function sendFile(req, res, filePath, isSpaFallback = false) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheControl = isSpaFallback || ext === '.html' || ext === '.webmanifest'
+  const isMutableDoc = isSpaFallback || ext === '.html' || ext === '.webmanifest';
+  const cacheControl = isMutableDoc
     ? 'no-store, no-cache, must-revalidate'
     : 'public, max-age=31536000, immutable';
 
-  res.writeHead(200, {
+  let asset;
+  try {
+    asset = getCachedOrReadAsset(filePath, !isMutableDoc);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+    res.end('404 Not Found');
+    return;
+  }
+
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const headers = {
     'Content-Type': contentType,
-    'Cache-Control': cacheControl
-  });
-  fs.createReadStream(filePath).pipe(res);
+    'Cache-Control': cacheControl,
+    Vary: 'Accept-Encoding',
+    ...SECURITY_HEADERS
+  };
+
+  if (asset.br && /\bbr\b/.test(acceptEncoding)) {
+    headers['Content-Encoding'] = 'br';
+    headers['Content-Length'] = asset.br.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : asset.br);
+    return;
+  }
+
+  if (asset.gzip && /\bgzip\b/.test(acceptEncoding)) {
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = asset.gzip.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : asset.gzip);
+    return;
+  }
+
+  headers['Content-Length'] = asset.raw.length;
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : asset.raw);
 }
 
 const server = http.createServer((req, res) => {
   const fullUrl = req.url || '/';
   const rawUrl = fullUrl.split('?')[0];
 
-  // Proxy /api/* và /uploads/* trực tiếp sang Spring Boot (127.0.0.1:8088) khi truy cập qua cổng 4200
   if (rawUrl.startsWith('/api/') || rawUrl === '/api' || rawUrl.startsWith('/uploads/')) {
     const proxyReq = http.request(
       {
@@ -61,47 +126,51 @@ const server = http.createServer((req, res) => {
         }
       },
       proxyRes => {
-        res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+        res.writeHead(proxyRes.statusCode || 502, {
+          ...proxyRes.headers,
+          ...SECURITY_HEADERS
+        });
         proxyRes.pipe(res);
       }
     );
     proxyReq.on('error', () => {
-      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ status: 502, message: 'Backend Spring Boot (8088) chưa phản hồi.' }));
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS });
+      }
+      res.end(JSON.stringify({ message: 'Backend service unavailable' }));
     });
     req.pipe(proxyReq);
     return;
   }
 
-  let safeSubPath = '/';
+  let safePath;
   try {
-    safeSubPath = decodeURIComponent(rawUrl);
+    safePath = path.normalize(decodeURIComponent(rawUrl)).replace(/^(\.\.[/\\])+/, '');
   } catch {
-    safeSubPath = '/';
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+    res.end('Bad Request');
+    return;
   }
 
-  const candidate = path.normalize(path.join(DIST_DIR, safeSubPath));
+  const candidate = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
+
   if (!candidate.startsWith(DIST_DIR)) {
-    res.writeHead(403);
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('Forbidden');
     return;
   }
 
-  if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-    sendFile(res, candidate, false);
-    return;
-  }
+  fs.stat(candidate, (err, stat) => {
+    if (!err && stat.isFile()) {
+      sendFile(req, res, candidate, safePath === '/' || safePath === '/index.html');
+      return;
+    }
 
-  // Fallback Angular Router SPA (/login, /register, /forgot-password, /chat) -> index.html
-  const indexHtml = path.join(DIST_DIR, 'index.html');
-  if (fs.existsSync(indexHtml)) {
-    sendFile(res, indexHtml, true);
-  } else {
-    res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Production build missing. Run: npm run build');
-  }
+    const indexHtml = path.join(DIST_DIR, 'index.html');
+    sendFile(req, res, indexHtml, true);
+  });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[Chat BLN Production Web] Listening on http://${HOST}:${PORT} -> ${DIST_DIR}`);
+  console.log(`[Chat BLN SPA] Listening on http://${HOST}:${PORT} (Brotli/Gzip + OWASP headers enabled)`);
 });

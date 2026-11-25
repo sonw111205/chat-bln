@@ -1,131 +1,142 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { IconComponent } from '../ui/icon';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, IconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './register.html',
   styleUrl: './register.css'
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   registerData = {
-    lastName: '',        // Họ
-    firstName: '',       // Tên
-    username: '',        // Tên tài khoản
-    email: '',           // Email
-    phone: '',           // Số điện thoại
+    lastName: '',
+    firstName: '',
+    username: '',
+    email: '',
+    phone: '',
     gender: 'Nam' as 'Nam' | 'Nữ' | 'Khác',
-    dob: '',             // Ngày tháng năm sinh (YYYY-MM-DD)
-    password: '',        // Mật khẩu
-    confirmPassword: ''  // Xác nhận mật khẩu
+    dob: '',
+    password: '',
+    confirmPassword: ''
   };
 
-  errorMessage: string = '';
-  successMessage: string = '';
-  isSubmitting: boolean = false;
-  showPassword: boolean = false;
+  errorMessage = '';
+  successMessage = '';
+  isSubmitting = false;
+  showPassword = false;
+  submitted = false;
+  pendingJoinCode = '';
 
   constructor(
     private router: Router,
+    private route: ActivatedRoute,
     private authService: AuthService,
     private cdr: ChangeDetectorRef
   ) {}
 
-  onRegister() {
+  ngOnInit(): void {
+    this.route.queryParams.subscribe(params => {
+      if (params['join']) {
+        this.pendingJoinCode = params['join'];
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('chat_bln_pending_join_code', this.pendingJoinCode);
+        }
+      }
+      this.cdr.markForCheck();
+    });
+  }
+
+  onRegister(): void {
+    this.submitted = true;
     this.errorMessage = '';
     this.successMessage = '';
 
     const { lastName, firstName, username, email, dob, password, confirmPassword } = this.registerData;
 
-    // 1. Kiểm tra không được bỏ trống các trường
     if (!lastName.trim() || !firstName.trim() || !username.trim() || !email.trim() || !dob || !password || !confirmPassword) {
-      this.errorMessage = 'Vui lòng điền đầy đủ tất cả các trường thông tin bắt buộc!';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Vui lòng điền đầy đủ các trường bắt buộc có dấu (*).';
+      this.cdr.markForCheck();
       return;
     }
 
     if (username.trim().length < 3 || username.trim().length > 50) {
-      this.errorMessage = 'Tên tài khoản (Username) phải từ 3 đến 50 ký tự!';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Username phải có độ dài từ 3 đến 50 ký tự.';
+      this.cdr.markForCheck();
       return;
     }
 
-    // 2. Kiểm tra định dạng Email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      this.errorMessage = 'Địa chỉ email không đúng định dạng (VD: example@domain.com)!';
+      this.errorMessage = 'Địa chỉ email không đúng định dạng (ví dụ: ten@domain.com).';
+      this.cdr.markForCheck();
       return;
     }
 
-    // 3. Kiểm tra Ngày tháng năm sinh hợp lệ
     const selectedDate = new Date(dob);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    if (isNaN(selectedDate.getTime())) {
-      this.errorMessage = 'Ngày tháng năm sinh không hợp lệ!';
+    if (isNaN(selectedDate.getTime()) || selectedDate > today || selectedDate < new Date('1900-01-01')) {
+      this.errorMessage = 'Ngày sinh không hợp lệ.';
+      this.cdr.markForCheck();
       return;
     }
 
-    if (selectedDate > today) {
-      this.errorMessage = 'Ngày sinh không được ở tương lai!';
-      return;
-    }
-
-    const minDate = new Date('1900-01-01');
-    if (selectedDate < minDate) {
-      this.errorMessage = 'Năm sinh không hợp lệ!';
-      return;
-    }
-
-    // 4. Kiểm tra độ dài mật khẩu
     if (password.length < 6) {
-      this.errorMessage = 'Mật khẩu phải chứa ít nhất 6 ký tự!';
+      this.errorMessage = 'Mật khẩu cần tối thiểu 6 ký tự.';
+      this.cdr.markForCheck();
       return;
     }
 
-    // 5. Kiểm tra mật khẩu xác nhận
     if (password !== confirmPassword) {
-      this.errorMessage = 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.';
+      this.errorMessage = 'Mật khẩu xác nhận chưa trùng khớp.';
+      this.cdr.markForCheck();
       return;
     }
 
-    // 6. Gửi đăng ký qua Backend API (/api/auth/register)
     this.isSubmitting = true;
+    this.cdr.markForCheck();
+
     this.authService.registerApi({
       username: username.trim(),
       email: email.trim(),
-      password: password,
+      password,
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       fullName: `${lastName.trim()} ${firstName.trim()}`,
-      dob: dob,
+      dob,
       gender: this.registerData.gender || 'Khác',
       phone: this.registerData.phone.trim(),
-      bio: `Xin chào, mình là ${firstName.trim()}!`
+      bio: `Xin chào, mình là ${firstName.trim()}.`
     }).subscribe({
       next: () => {
         this.isSubmitting = false;
-        this.successMessage = 'Đăng ký tài khoản thành công! Đang chuyển hướng sang đăng nhập...';
-        this.cdr.detectChanges();
+        this.successMessage = 'Tạo tài khoản thành công. Đang chuyển tới màn hình đăng nhập...';
+        this.cdr.markForCheck();
         setTimeout(() => {
-          this.router.navigate(['/login'], {
-            queryParams: { registered: 'success', username: username.trim() }
-          });
-        }, 300);
+          const queryParams: Record<string, string> = {
+            registered: 'success',
+            username: username.trim()
+          };
+          if (this.pendingJoinCode) {
+            queryParams['join'] = this.pendingJoinCode;
+          }
+          this.router.navigate(['/login'], { queryParams });
+        }, 250);
       },
-      error: (err) => {
+      error: err => {
         this.isSubmitting = false;
-        if (err?.status === 0) {
-          this.errorMessage = 'Không thể kết nối tới máy chủ Backend (cổng 8088)! Hãy kiểm tra server đã bật chưa.';
-        } else {
-          this.errorMessage = err?.error?.message || 'Đăng ký tài khoản thất bại! Vui lòng kiểm tra lại thông tin.';
-        }
-        this.cdr.detectChanges();
+        this.errorMessage =
+          err?.status === 0
+            ? 'Không thể kết nối tới máy chủ Backend.'
+            : err?.error?.message || 'Đăng ký tài khoản không thành công. Vui lòng kiểm tra lại.';
+        this.cdr.markForCheck();
       }
     });
   }

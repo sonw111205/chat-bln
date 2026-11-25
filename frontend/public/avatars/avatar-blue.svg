@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Avatar Blue">
-  <rect width="128" height="128" rx="64" fill="#dbeafe"/>
-  <circle cx="64" cy="48" r="22" fill="#2563eb"/>
-  <path d="M24 112c4-22 20-34 40-34s36 12 40 34" fill="#2563eb"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="Ảnh đại diện xanh sapphire">
+  <rect width="128" height="128" rx="64" fill="#DBEAFE"/>
+  <circle cx="64" cy="48" r="20" fill="#0F52BA"/>
+  <path d="M28 108C32.5 88 46 78 64 78C82 78 95.5 88 100 108" fill="#0F52BA"/>
 </svg>

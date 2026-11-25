@@ -16,8 +16,8 @@
 | :--- | :--- | :--- |
 | **Web Application (Live)** | [https://chat-bln.fishu.io.vn](https://chat-bln.fishu.io.vn) | Phiên bản Web SPA hoạt động trực tiếp trên môi trường Production |
 | **Main Monorepo (Web + API + DB)** | [sonw111205/chat-bln](https://github.com/sonw111205/chat-bln) | Kho chính chứa Backend Spring Boot, Frontend Angular, Schema/ERD Database và cấu hình Nginx |
-| **Android Native App** | [fishuvn/chat-bln-android](https://github.com/fishuvn/chat-bln-android) | Ứng dụng Android Native (Kotlin & Jetpack Compose) — phát hành `.apk` tại mục [Releases](https://github.com/fishuvn/chat-bln-android/releases) |
-| **iOS Native App** | [fishuvn/chat-bln-ios](https://github.com/fishuvn/chat-bln-ios) | Ứng dụng iOS Native (Swift & SwiftUI, iOS 18+) — phát hành `.ipa` tại mục [Releases](https://github.com/fishuvn/chat-bln-ios/releases) |
+| **Android Native App** | [fishuvn/chat-bln-android](https://github.com/fishuvn/chat-bln-android) | Ứng dụng Android Native (`v2.0.0` — Kotlin, Jetpack Compose, Material Design 3 Adaptive & Dynamic Color) — phát hành `.apk` tại mục [Releases](https://github.com/fishuvn/chat-bln-android/releases) |
+| **iOS Native App** | [fishuvn/chat-bln-ios](https://github.com/fishuvn/chat-bln-ios) | Ứng dụng iOS Native (`v2.0.0` — Swift, SwiftUI iOS 18+, Apple HIG & Dynamic Type) — phát hành `.ipa` tại mục [Releases](https://github.com/fishuvn/chat-bln-ios/releases) |
 
 ---
 
@@ -98,9 +98,9 @@ flowchart LR
 | Phân hệ | Công nghệ & Thư viện |
 | :--- | :--- |
 | **Backend** | Java 21, Spring Boot 4.1.2 (`WebMVC`, `Security`, `Data JPA`, `Validation`, `WebSocket`), JJWT `0.12.6`, Hibernate / MySQL Connector-J |
-| **Frontend Web** | Angular `22.2` (Standalone Components), TypeScript `6.0`, RxJS `7.8`, Bootstrap `5.3`, `stompjs` + `sockjs-client`, `emoji-mart`, Vitest `5.0` |
+| **Frontend Web** | Angular `22.2` (Standalone Components, `OnPush`, Lazy Routes), TypeScript `6.0`, RxJS `7.8`, **Quiet Signal Design System** (Zero-Bootstrap CSS Tokens + Inline SVG Icons, WCAG 2.2 AA), `stompjs` + `sockjs-client`, Dynamic `emoji-mart`, Vitest `5.0` + `axe-core` |
 | **Cơ sở dữ liệu** | MariaDB `10.6 / 11.4+` hoặc MySQL `8.0+` (`InnoDB`, bảng mã `utf8mb4_unicode_ci`) |
-| **Hạ tầng Triển khai** | Node.js SPA Server (`serve-prod.mjs`), Nginx Reverse Proxy, Certbot SSL, Cloudflare & Tailscale |
+| **Hạ tầng Triển khai** | Node.js SPA Server (`serve-prod.mjs` nén `Brotli` / `Gzip` + OWASP Security Headers), Nginx Reverse Proxy, Certbot SSL, Cloudflare & Tailscale |
 
 ---
 
@@ -136,6 +136,8 @@ chat-bln/
 ├── deploy/
 │   └── nginx/
 │       └── chat-bln.conf                 # Cấu hình Nginx Reverse Proxy thực tế cho tên miền chat-bln.fishu.io.vn
+├── PRODUCT.md                            # Định hướng sản phẩm đa nền tảng (Web / iOS / Android)
+├── DESIGN.md                             # Đặc tả Design System tối giản "Quiet Signal" & chuẩn WCAG 2.2 AA
 └── documents/                            # Tài liệu báo cáo, sơ đồ UML và kịch bản kiểm thử
 ```
 
