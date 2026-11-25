@@ -239,6 +239,36 @@ public class FriendshipService {
         broadcastFriendshipEvent("UNFRIENDED", actorId, actorUsername, otherId, otherUsername);
     }
 
+    /**
+     * Thu hồi / hủy lời mời kết bạn đã gửi (khi đang ở trạng thái PENDING).
+     */
+    @Transactional
+    public void cancelSentRequest(String currentUsername, Long friendshipId) {
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+
+        Friendship friendship = friendshipRepository
+                .findByIdAndRequester_Id(friendshipId, currentUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lời mời kết bạn đã gửi"));
+
+        if (friendship.getStatus() != FriendshipStatus.PENDING) {
+            throw new IllegalArgumentException("Lời mời kết bạn này không còn ở trạng thái chờ phản hồi");
+        }
+
+        Long actorId = currentUser.getId();
+        String actorUsername = currentUser.getUsername();
+        Long targetId = friendship.getAddressee() != null ? friendship.getAddressee().getId() : null;
+        String targetUsername = friendship.getAddressee() != null ? friendship.getAddressee().getUsername() : null;
+
+        friendshipRepository.deleteByIdAndRequesterIdAndStatus(
+                friendshipId,
+                actorId,
+                FriendshipStatus.PENDING
+        );
+
+        broadcastFriendshipEvent("FRIEND_CANCELLED", actorId, actorUsername, targetId, targetUsername);
+    }
+
     private void broadcastFriendshipEvent(
             String type,
             Long actorId,

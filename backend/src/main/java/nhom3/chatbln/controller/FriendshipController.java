@@ -71,6 +71,9 @@ public class FriendshipController {
                 friendship.getRequester().getFullName(),
                 friendship.getRequester().getAvatarUrl(),
                 friendship.getAddressee().getId(),
+                friendship.getAddressee().getUsername(),
+                friendship.getAddressee().getFullName(),
+                friendship.getAddressee().getAvatarUrl(),
                 friendship.getStatus(),
                 friendship.getCreatedAt()
         );
@@ -112,6 +115,19 @@ public class FriendshipController {
                         .toList();
 
         return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/requests/{id}")
+    public ResponseEntity<java.util.Map<String, Object>> cancelSentRequest(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        friendshipService.cancelSentRequest(authentication.getName(), id);
+
+        return ResponseEntity.ok(java.util.Map.of(
+                "cancelled", true,
+                "friendshipId", id
+        ));
     }
 
     @DeleteMapping("/{targetUserId}")

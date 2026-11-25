@@ -2,11 +2,13 @@ package nhom3.chatbln.service;
 
 import nhom3.chatbln.dto.ConversationItemResponse;
 import nhom3.chatbln.dto.ConversationResponse;
+import nhom3.chatbln.dto.FriendshipEventDto;
 import nhom3.chatbln.dto.GroupMemberDto;
 import nhom3.chatbln.entity.*;
 import nhom3.chatbln.repository.*;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,7 @@ public class ConversationService {
     private final FriendshipRepository friendshipRepository;
     private final MessageRepository messageRepository;
     private final HiddenMessageRepository hiddenMessageRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public ConversationService(
             ConversationRepository conversationRepository,
@@ -31,7 +34,8 @@ public class ConversationService {
             UserRepository userRepository,
             FriendshipRepository friendshipRepository,
             MessageRepository messageRepository,
-            HiddenMessageRepository hiddenMessageRepository) {
+            HiddenMessageRepository hiddenMessageRepository,
+            SimpMessagingTemplate messagingTemplate) {
 
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
@@ -39,6 +43,7 @@ public class ConversationService {
         this.friendshipRepository = friendshipRepository;
         this.messageRepository = messageRepository;
         this.hiddenMessageRepository = hiddenMessageRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -298,6 +303,7 @@ public class ConversationService {
         adminMember.setRole(ConversationMemberRole.ADMIN);
         memberRepository.save(adminMember);
 
+        List<String> notifyUsernames = new ArrayList<>();
         if (memberIds != null) {
             java.util.Set<Long> addedUserIds = new java.util.HashSet<>();
             addedUserIds.add(creator.getId());
@@ -309,8 +315,16 @@ public class ConversationService {
                     cm.setUser(target);
                     cm.setRole(ConversationMemberRole.MEMBER);
                     memberRepository.save(cm);
+                    if (target.getUsername() != null && !target.getUsername().isBlank()) {
+                        notifyUsernames.add(target.getUsername());
+                    }
                 });
             }
+        }
+
+        FriendshipEventDto syncEvent = new FriendshipEventDto("CONVERSATION_CREATED", creator.getId(), conversation.getId());
+        for (String uname : notifyUsernames) {
+            messagingTemplate.convertAndSend("/topic/friendships/" + uname, syncEvent);
         }
 
         return toResponse(conversation);
@@ -320,18 +334,24 @@ public class ConversationService {
     public void deleteConversation(String currentUsername, Long conversationId) {
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+        Long actorUserId = currentUser.getId();
 
         Conversation conversation = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cuộc hội thoại"));
 
         ConversationMember membership = memberRepository
-                .findByConversation_IdAndUser_Id(conversationId, currentUser.getId())
+                .findByConversation_IdAndUser_Id(conversationId, actorUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Bạn không phải thành viên của cuộc hội thoại này"));
 
         boolean isGroupCreatorOrAdmin = conversation.getType() == ConversationType.GROUP && (
                 membership.getRole() == ConversationMemberRole.ADMIN ||
-                (conversation.getCreatedBy() != null && conversation.getCreatedBy().getId().equals(currentUser.getId()))
+                (conversation.getCreatedBy() != null && conversation.getCreatedBy().getId().equals(actorUserId))
         );
+
+        List<String> memberUsernames = memberRepository.findByConversation_Id(conversationId).stream()
+                .map(m -> m.getUser() != null ? m.getUser().getUsername() : null)
+                .filter(u -> u != null && !u.isBlank())
+                .toList();
 
         if (conversation.getType() == ConversationType.PRIVATE || isGroupCreatorOrAdmin) {
             // Xóa conversation_members và hidden_messages trước để không vướng khóa ngoại
@@ -339,13 +359,23 @@ public class ConversationService {
             hiddenMessageRepository.deleteAllByConversationId(conversationId);
             messageRepository.deleteAllByConversationId(conversationId);
             conversationRepository.deleteConversationById(conversationId);
+
+            FriendshipEventDto syncEvent = new FriendshipEventDto("CONVERSATION_DELETED", actorUserId, conversationId);
+            for (String uname : memberUsernames) {
+                messagingTemplate.convertAndSend("/topic/friendships/" + uname, syncEvent);
+            }
         } else {
             // Thành viên thường rời / xóa hội thoại nhóm khỏi danh sách của mình
-            memberRepository.deleteByConversationIdAndUserId(conversationId, currentUser.getId());
+            memberRepository.deleteByConversationIdAndUserId(conversationId, actorUserId);
             if (memberRepository.findByConversation_Id(conversationId).isEmpty()) {
                 hiddenMessageRepository.deleteAllByConversationId(conversationId);
                 messageRepository.deleteAllByConversationId(conversationId);
                 conversationRepository.deleteConversationById(conversationId);
+            } else {
+                FriendshipEventDto syncEvent = new FriendshipEventDto("CONVERSATION_MEMBER_LEFT", actorUserId, conversationId);
+                for (String uname : memberUsernames) {
+                    messagingTemplate.convertAndSend("/topic/friendships/" + uname, syncEvent);
+                }
             }
         }
     }
@@ -357,7 +387,8 @@ public class ConversationService {
                 conversation.getType(),
                 conversation.getCreatedBy() != null
                         ? conversation.getCreatedBy().getId() : null,
-                conversation.getCreatedAt()
+                conversation.getCreatedAt() != null
+                        ? conversation.getCreatedAt() : LocalDateTime.now()
         );
     }
 }

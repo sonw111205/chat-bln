@@ -52,7 +52,7 @@
         class="rail-avatar-btn"
         (click)="openProfileModal()"
         [title]="currentUser.displayName + ' (@' + currentUser.username + ')'">
-        <img [src]="currentUser.avatar" [alt]="currentUser.displayName" class="rail-avatar">
+        <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="rail-avatar">
         <span class="presence-dot"></span>
       </button>
 
@@ -176,14 +176,34 @@
               <div class="cell-handle text-truncate">&#64;{{ req.username }}</div>
             </div>
           </div>
-          <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
             <button type="button" class="sys-pill-btn primary flex-grow-1" (click)="acceptFriendRequestItem(req)">Chấp nhận</button>
             <button type="button" class="sys-pill-btn secondary flex-grow-1" (click)="rejectFriendRequestItem(req)">Từ chối</button>
           </div>
         </div>
       </div>
 
-      <div *ngIf="filteredContacts.length === 0 && searchableNewUsers.length === 0 && receivedRequests.length === 0" class="sys-empty-box">
+      <div *ngIf="sentRequests.length > 0" class="inset-group mb-3">
+        <div class="inset-group-header">
+          Đã gửi lời mời ({{ sentRequests.length }})
+        </div>
+        <div *ngFor="let sent of sentRequests" class="request-item">
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <img [src]="sent.avatar" [alt]="sent.fullName" class="cell-avatar-sm">
+              <div class="min-w-0">
+                <div class="cell-title text-truncate">{{ sent.fullName }}</div>
+                <div class="cell-handle text-truncate">&#64;{{ sent.username }}</div>
+              </div>
+            </div>
+            <button type="button" class="sys-pill-btn secondary sm flex-shrink-0" (click)="cancelSentFriendRequestItem(sent)">
+              Thu hồi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="filteredContacts.length === 0 && searchableNewUsers.length === 0 && receivedRequests.length === 0 && sentRequests.length === 0" class="sys-empty-box">
         <div class="sys-empty-icon"><i class="bi bi-people"></i></div>
         <p class="sys-empty-title">Danh bạ trống</p>
         <p class="sys-empty-desc">Tìm bạn bè qua tên hoặc &#64;username để kết nối.</p>
@@ -268,7 +288,7 @@
         [class.active]="showProfileModal"
         (click)="openProfileModal()">
         <span class="tabbar-icon-wrap">
-          <img [src]="currentUser.avatar" [alt]="currentUser.displayName" class="tabbar-avatar">
+          <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="tabbar-avatar">
         </span>
         <span class="tabbar-label">Cá nhân</span>
       </button>
@@ -368,8 +388,8 @@
 
       <!-- Luồng tin nhắn -->
       <section #chatScrollContainer class="messages-viewport">
-        <div class="d-flex justify-content-center my-2">
-          <span class="day-pill">Hôm nay</span>
+        <div *ngIf="visibleMessages.length > 0" class="d-flex justify-content-center my-2">
+          <span class="day-pill">Cuộc trò chuyện</span>
         </div>
 
         <div *ngIf="showInChatSearch && inChatSearchTerm.trim() && visibleMessages.length === 0" class="text-center py-4 small muted-text">
@@ -670,7 +690,7 @@
         <div *ngIf="activeChat.groupMembers && activeChat.groupMembers.length > 0" class="group-members-list">
           <div *ngFor="let member of activeChat.groupMembers" class="group-member-row">
             <div class="cell-avatar-wrap sm flex-shrink-0">
-              <img [src]="member.avatarUrl || '/avatars/default-avatar.svg'" [alt]="member.fullName || member.username" class="cell-avatar-sm">
+              <img [src]="resolveAvatarUrl(member.avatarUrl)" [alt]="member.fullName || member.username" class="cell-avatar-sm">
               <span *ngIf="member.isOnline" class="presence-dot sm"></span>
             </div>
 
@@ -819,7 +839,7 @@
       <ng-container *ngIf="!isEditingProfile">
         <div class="text-center mb-3">
           <div class="cell-avatar-wrap lg mb-2">
-            <img [src]="currentUser.avatar" [alt]="currentUser.displayName" class="inspector-avatar">
+            <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="inspector-avatar">
             <span class="presence-dot lg"></span>
           </div>
           <h3 class="inspector-name mb-0">{{ currentUser.displayName }}</h3>
@@ -870,7 +890,7 @@
       <!-- EDIT MODE -->
       <ng-container *ngIf="isEditingProfile">
         <div class="d-flex flex-column align-items-center mb-3">
-          <img [src]="editFormData.avatar" alt="Avatar" class="inspector-avatar mb-2">
+          <img [src]="resolveAvatarUrl(editFormData.avatar)" alt="Avatar" class="inspector-avatar mb-2">
           <div class="d-flex flex-wrap justify-content-center gap-2 mb-2">
             <img
               *ngFor="let avt of presetAvatars"
@@ -881,8 +901,8 @@
               alt="Preset">
           </div>
           <label class="sys-chip-btn sm cursor-pointer">
-            <i class="bi bi-camera me-1"></i>Chọn ảnh từ thiết bị
-            <input type="file" (change)="onAvatarFileChange($event)" accept="image/*" class="d-none">
+            <i class="bi bi-camera me-1"></i>{{ isUploadingAvatar ? 'Đang tải ảnh...' : 'Chọn ảnh từ thiết bị' }}
+            <input type="file" [disabled]="isUploadingAvatar" (change)="onAvatarFileChange($event)" accept="image/*" class="d-none">
           </label>
         </div>
 
@@ -1060,7 +1080,7 @@
       <div class="inset-card p-0 overflow-hidden" *ngIf="hasSearchedFriends && friendSearchResults.length > 0">
         <div *ngFor="let user of friendSearchResults" class="inset-row">
           <div class="d-flex align-items-center gap-2 min-w-0">
-            <img [src]="user.avatarUrl || '/avatars/default-avatar.svg'" [alt]="user.fullName" class="cell-avatar-sm">
+            <img [src]="resolveAvatarUrl(user.avatarUrl)" [alt]="user.fullName" class="cell-avatar-sm">
             <div class="min-w-0">
               <div class="small fw-semibold text-truncate">{{ user.fullName || user.username }}</div>
               <div class="cell-handle text-truncate">&#64;{{ user.username }}</div>
@@ -1073,7 +1093,14 @@
             (click)="sendFriendRequestToUser(user)">
             Kết bạn
           </button>
-          <span *ngIf="user.friendshipStatus === 'PENDING'" class="presence-chip flex-shrink-0">Đã gửi</span>
+          <button
+            *ngIf="user.friendshipStatus === 'PENDING' && getSentFriendshipIdForUser(user.id)"
+            type="button"
+            class="sys-pill-btn secondary sm flex-shrink-0"
+            (click)="cancelSentRequestFromSearch(user)">
+            Thu hồi
+          </button>
+          <span *ngIf="user.friendshipStatus === 'PENDING' && !getSentFriendshipIdForUser(user.id)" class="presence-chip flex-shrink-0">Chờ bạn duyệt</span>
           <span *ngIf="user.isFriend" class="presence-chip online flex-shrink-0">Bạn bè</span>
         </div>
       </div>

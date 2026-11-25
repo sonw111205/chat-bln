@@ -2,8 +2,10 @@ package nhom3.chatbln.controller;
 
 import jakarta.validation.Valid;
 import nhom3.chatbln.dto.AuthResponse;
+import nhom3.chatbln.dto.ForgotPasswordOtpRequest;
 import nhom3.chatbln.dto.LoginRequest;
 import nhom3.chatbln.dto.RegisterRequest;
+import nhom3.chatbln.dto.ResetPasswordRequest;
 import nhom3.chatbln.service.AuthService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,5 +50,32 @@ public class AuthController {
             authService.logout(authentication.getName());
         }
         return ResponseEntity.ok(Map.of("status", "logged_out"));
+    }
+
+    @PostMapping("/forgot-password/request")
+    public ResponseEntity<Map<String, String>> requestPasswordResetOtp(
+            @Valid @RequestBody ForgotPasswordOtpRequest request
+    ) {
+        return ResponseEntity.ok(authService.requestPasswordResetOtp(request.getEmail()));
+    }
+
+    @PostMapping("/forgot-password/verify")
+    public ResponseEntity<Map<String, Object>> verifyPasswordResetOtp(
+            @RequestBody Map<String, String> body
+    ) {
+        authService.verifyPasswordResetOtp(body.get("email"), body.get("otp"));
+        return ResponseEntity.ok(Map.of("verified", true));
+    }
+
+    @PostMapping("/forgot-password/reset")
+    public ResponseEntity<Map<String, Object>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request
+    ) {
+        authService.resetPasswordWithOtp(
+                request.getEmail(),
+                request.getOtp(),
+                request.getNewPassword()
+        );
+        return ResponseEntity.ok(Map.of("reset", true));
     }
 }

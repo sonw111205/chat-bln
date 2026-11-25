@@ -154,6 +154,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     fullName: string;
     avatar: string;
   }> = [];
+  sentRequests: Array<{
+    friendshipId: number;
+    userId: number;
+    username: string;
+    fullName: string;
+    avatar: string;
+  }> = [];
+  isUploadingAvatar: boolean = false;
 
   // Bật/tắt Cột 4 (tự ẩn ở màn hình < 1200px để không bóp khung chat)
   showFriendDetails: boolean = typeof window !== 'undefined' ? window.innerWidth >= 1200 : true;
@@ -391,6 +399,11 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     return `Hoạt động ${Math.floor(diffHr / 24)} ngày trước`;
   }
 
+  resolveAvatarUrl(url?: string): string {
+    if (!url) return '/avatars/default-avatar.svg';
+    return this.chatService.resolveAssetUrl(url) || '/avatars/default-avatar.svg';
+  }
+
   private loadMyProfileFromServer(): void {
     this.chatService.getMyProfile().subscribe({
       next: profile => {
@@ -519,7 +532,18 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (sameDay) {
+      return hm;
+    }
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${dd}/${mm} ${hm}`;
   }
 
   private extractLinkInfo(text?: string): { url: string; label: string } | null {
@@ -599,7 +623,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       sender: isMe ? 'me' : 'other',
       senderName: dto.sender?.fullName || dto.sender?.username || '',
       senderUsername: dto.sender?.username || '',
-      senderAvatar: dto.sender?.avatarUrl || '/avatars/default-avatar.svg',
+      senderAvatar: this.resolveAvatarUrl(dto.sender?.avatarUrl),
       text: dto.content,
       time: this.formatBackendTime(dto.createdAt),
       status: 'read'
@@ -670,7 +694,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               name: item.name || `Hội thoại #${item.id}`,
               targetUserId: item.targetUserId,
               targetUsername: item.targetUsername || existing?.targetUsername || matchedContact?.department?.replace(/^@/, ''),
-              avatar: item.avatarUrl || '/avatars/default-avatar.svg',
+              avatar: this.resolveAvatarUrl(item.avatarUrl),
               online: !!item.isOnline,
               statusText: item.type === 'GROUP'
                 ? `${item.memberCount || item.members?.length || existing?.groupMembers?.length || 1} thành viên`
@@ -848,7 +872,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           this.contacts = friends.map(f => ({
             id: f.id,
             name: f.fullName || f.username,
-            avatar: f.avatarUrl || '/avatars/default-avatar.svg',
+            avatar: this.resolveAvatarUrl(f.avatarUrl),
             phone: '',
             online: f.isOnline,
             department: `@${f.username}`
@@ -866,7 +890,21 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
             userId: r.requesterId,
             username: r.requesterUsername || `user_${r.requesterId}`,
             fullName: r.requesterFullName || r.requesterUsername || `Người dùng #${r.requesterId}`,
-            avatar: r.requesterAvatarUrl || '/avatars/default-avatar.svg'
+            avatar: this.resolveAvatarUrl(r.requesterAvatarUrl)
+          }));
+          this.syncView();
+        },
+        error: () => {}
+      });
+
+      this.chatService.getSentFriendRequests().subscribe({
+        next: reqs => {
+          this.sentRequests = reqs.map(r => ({
+            friendshipId: r.id,
+            userId: r.addresseeId,
+            username: r.addresseeUsername || `user_${r.addresseeId}`,
+            fullName: r.addresseeFullName || r.addresseeUsername || `Người nhận #${r.addresseeId}`,
+            avatar: this.resolveAvatarUrl(r.addresseeAvatarUrl)
           }));
           this.syncView();
         },
@@ -959,6 +997,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           user.friendshipStatus = 'PENDING';
           this.friendActionIsError = false;
           this.friendActionMessage = `Đã gửi lời mời kết bạn tới ${user.fullName || user.username}!`;
+          this.loadReceivedFriendRequests();
           this.syncView();
         },
         error: err => {
@@ -1034,10 +1073,46 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     this.receivedRequests = this.receivedRequests.filter(r => r.friendshipId !== req.friendshipId);
-    localStorage.setItem(
-      this.getReceivedRequestsStorageKey(this.currentUser.username),
-      JSON.stringify(this.receivedRequests)
-    );
+      localStorage.setItem(
+        this.getReceivedRequestsStorageKey(this.currentUser.username),
+        JSON.stringify(this.receivedRequests)
+      );
+  }
+
+  cancelSentFriendRequestItem(req: { friendshipId: number; userId: number; username: string; fullName: string; avatar: string }): void {
+    if (!this.authService.getToken()) return;
+    this.chatService.cancelSentFriendRequest(req.friendshipId).subscribe({
+      next: () => {
+        this.sentRequests = this.sentRequests.filter(r => r.friendshipId !== req.friendshipId);
+        for (const u of this.friendSearchResults) {
+          if (u.id === req.userId) {
+            u.friendshipStatus = undefined;
+          }
+        }
+        for (const conv of this.conversations) {
+          if (!conv.isGroup && conv.targetUserId === req.userId) {
+            conv.friendshipStatus = null;
+          }
+        }
+        this.showToast(`Đã thu hồi lời mời kết bạn tới ${req.fullName}.`);
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể thu hồi lời mời kết bạn.');
+        this.syncView();
+      }
+    });
+  }
+
+  getSentFriendshipIdForUser(userId: number): number | null {
+    const found = this.sentRequests.find(r => r.userId === userId);
+    return found ? found.friendshipId : null;
+  }
+
+  cancelSentRequestFromSearch(user: UserSearchResponse): void {
+    const found = this.sentRequests.find(r => r.userId === user.id);
+    if (!found) return;
+    this.cancelSentFriendRequestItem(found);
   }
 
   ngAfterViewChecked() {
@@ -2040,15 +2115,39 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   onAvatarFileChange(event: any) {
-    const file = event.target.files && event.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e: any) => {
-        this.editFormData.avatar = e.target.result;
-        this.syncView();
-      };
-      reader.readAsDataURL(file);
+    const file: File | undefined = event.target?.files?.[0];
+    if (!file) return;
+
+    if (file.size > 15 * 1024 * 1024) {
+      this.showToast('Ảnh đại diện vượt quá 15MB! Vui lòng chọn ảnh nhỏ hơn.');
+      return;
     }
+
+    if (this.authService.getToken()) {
+      this.isUploadingAvatar = true;
+      this.syncView();
+      this.chatService.uploadFile(file).subscribe({
+        next: res => {
+          this.isUploadingAvatar = false;
+          this.editFormData.avatar = res.url;
+          this.showToast('Đã tải ảnh lên, bấm Lưu để cập nhật hồ sơ!');
+          this.syncView();
+        },
+        error: err => {
+          this.isUploadingAvatar = false;
+          this.showToast(err?.error?.message || 'Không thể tải ảnh đại diện lên máy chủ.');
+          this.syncView();
+        }
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e: any) => {
+      this.editFormData.avatar = e.target.result;
+      this.syncView();
+    };
+    reader.readAsDataURL(file);
   }
 
   saveProfile() {

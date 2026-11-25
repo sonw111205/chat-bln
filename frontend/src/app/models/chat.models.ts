@@ -53,6 +53,9 @@ export interface FriendshipResponse {
   requesterFullName?: string;
   requesterAvatarUrl?: string;
   addresseeId: number;
+  addresseeUsername?: string;
+  addresseeFullName?: string;
+  addresseeAvatarUrl?: string;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   createdAt: string;
 }

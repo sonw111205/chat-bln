@@ -20,11 +20,19 @@ import java.util.UUID;
 public class UploadController {
 
     private static final Set<String> SAFE_IMAGE_MIMES = Set.of(
-            "image/jpeg", "image/png", "image/gif", "image/webp"
+            "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif"
     );
 
     private static final Set<String> SAFE_VIDEO_MIMES = Set.of(
-            "video/mp4", "video/webm", "video/ogg", "video/quicktime"
+            "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/3gpp"
+    );
+
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"
+    );
+
+    private static final Set<String> VIDEO_EXTENSIONS = Set.of(
+            ".mp4", ".webm", ".ogg", ".mov", ".m4v", ".3gp"
     );
 
     private final Path uploadDir = Paths.get("uploads").toAbsolutePath().normalize();
@@ -61,10 +69,16 @@ public class UploadController {
         Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
         String mime = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "application/octet-stream";
+        String ext = "";
+        int dotIdx = lower.lastIndexOf('.');
+        if (dotIdx >= 0) {
+            ext = lower.substring(dotIdx);
+        }
+
         String kind = "FILE";
-        if (SAFE_IMAGE_MIMES.contains(mime)) {
+        if (SAFE_IMAGE_MIMES.contains(mime) || (!lower.endsWith(".txt") && IMAGE_EXTENSIONS.contains(ext))) {
             kind = "IMAGE";
-        } else if (SAFE_VIDEO_MIMES.contains(mime)) {
+        } else if (SAFE_VIDEO_MIMES.contains(mime) || (!lower.endsWith(".txt") && VIDEO_EXTENSIONS.contains(ext))) {
             kind = "VIDEO";
         }
 

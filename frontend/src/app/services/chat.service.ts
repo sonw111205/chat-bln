@@ -144,6 +144,12 @@ export class ChatService {
     );
   }
 
+  cancelSentFriendRequest(friendshipId: number): Observable<{ cancelled: boolean; friendshipId: number }> {
+    return this.http.delete<{ cancelled: boolean; friendshipId: number }>(
+      `${environment.apiUrl}/friends/requests/${friendshipId}`
+    );
+  }
+
   unfriend(targetUserId: number): Observable<{ unfriended: boolean; targetUserId: number }> {
     return this.http.delete<{ unfriended: boolean; targetUserId: number }>(
       `${environment.apiUrl}/friends/${targetUserId}`

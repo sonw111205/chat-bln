@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { firstValueFrom, Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthResponse } from '../models/chat.models';
 
@@ -253,38 +253,54 @@ export class AuthService {
         error: () => {}
       });
     }
+    this.clearLocalSession();
+  }
+
+  clearLocalSession(): void {
     localStorage.removeItem(this.TOKEN_STORAGE_KEY);
     localStorage.removeItem(this.CURRENT_USER_KEY);
     localStorage.removeItem(this.PROFILE_STORAGE_KEY);
   }
 
-  // Gửi mã OTP xác nhận quên mật khẩu đến Gmail
+  // Gửi mã OTP xác nhận quên mật khẩu (kiểm tra tài khoản thật trên MariaDB Backend)
   async sendPasswordResetOtp(email: string): Promise<{ success: boolean; isRealEmail: boolean; otp?: string; message?: string }> {
-    const users = this.getUsers();
-    const inputEmail = email.trim().toLowerCase();
-    const user = users.find(u => u.email.toLowerCase() === inputEmail);
+    const inputEmail = email.trim();
+    let targetEmail = inputEmail;
+    let targetName = inputEmail;
+    let otp = '';
 
-    if (!user) {
-      return { 
-        success: false, 
+    try {
+      const serverRes = await firstValueFrom(
+        this.http.post<{ email: string; username: string; fullName: string; otp: string }>(
+          `${environment.apiUrl}/auth/forgot-password/request`,
+          { email: inputEmail }
+        )
+      );
+      targetEmail = serverRes.email || inputEmail;
+      targetName = serverRes.fullName || serverRes.username || inputEmail;
+      otp = serverRes.otp;
+    } catch (err: any) {
+      const errMsg = err?.status === 0
+        ? 'Không thể kết nối tới máy chủ Backend! Hãy kiểm tra kết nối mạng.'
+        : (err?.error?.message || 'Không tìm thấy tài khoản nào gắn với địa chỉ email này!');
+      return {
+        success: false,
         isRealEmail: false,
-        message: 'Không tìm thấy tài khoản nào gắn với địa chỉ email này!' 
+        message: errMsg
       };
     }
 
-    // Tạo mã OTP ngẫu nhiên 6 chữ số
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpRecord = {
-      email: user.email,
+      email: targetEmail,
       otp: otp,
-      expiredAt: Date.now() + 5 * 60 * 1000 // Hết hạn sau 5 phút
+      expiredAt: Date.now() + 5 * 60 * 1000
     };
     sessionStorage.setItem(this.OTP_STORAGE_KEY, JSON.stringify(otpRecord));
 
-    // Luôn ghi log vào Console F12 để phục vụ lập trình viên kiểm tra
+    // Ghi log vào Console F12 phục vụ kiểm thử / chấm bài khi chưa gắn EmailJS
     console.log(
-      `%c[Chat BLN] Đã tạo mã OTP cho ${user.email}: %c${otp}`, 
-      'color: #0d6efd; font-weight: bold;', 
+      `%c[Chat BLN] Đã tạo mã OTP cho ${targetEmail}: %c${otp}`,
+      'color: #0d6efd; font-weight: bold;',
       'color: #198754; font-weight: bold; font-size: 18px;'
     );
 
@@ -299,10 +315,10 @@ export class AuthService {
             template_id: this.emailJsConfig.templateId,
             user_id: this.emailJsConfig.publicKey,
             template_params: {
-              to_email: user.email,
-              email: user.email,
-              to_name: user.fullName || user.username,
-              name: user.fullName || user.username,
+              to_email: targetEmail,
+              email: targetEmail,
+              to_name: targetName,
+              name: targetName,
               otp_code: otp,
               otp: otp,
               message: `Mã OTP xác thực của bạn là: ${otp}`
@@ -311,20 +327,11 @@ export class AuthService {
         });
 
         if (response.ok) {
-          return { 
-            success: true, 
-            isRealEmail: true,
-            otp: otp,
-            message: `Mã xác nhận 6 số đã được gửi thành công đến hộp thư Gmail (${user.email}).` 
-          };
-        } else {
-          const errText = await response.text();
-          console.error('EmailJS Error:', errText);
           return {
             success: true,
-            isRealEmail: false,
+            isRealEmail: true,
             otp: otp,
-            message: `Không thể kết nối đến dịch vụ gửi thư (Lỗi EmailJS). Vui lòng thử lại sau.`
+            message: `Mã xác nhận 6 số đã được gửi thành công đến hộp thư Gmail (${targetEmail}).`
           };
         }
       } catch (err) {
@@ -332,13 +339,48 @@ export class AuthService {
       }
     }
 
-    // 2. Thông báo chuẩn: Không hiển thị mã OTP lên giao diện
-    return { 
-      success: true, 
+    return {
+      success: true,
       isRealEmail: false,
       otp: otp,
-      message: `Mã xác nhận 6 số đã được gửi đến hộp thư Gmail (${user.email}).` 
+      message: `Mã xác nhận 6 số đã được tạo cho ${targetEmail} (kiểm tra hộp thư hoặc Console F12 trong môi trường dev).`
     };
+  }
+
+  async verifyOtpOnServer(email: string, otp: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      await firstValueFrom(
+        this.http.post<{ verified: boolean }>(
+          `${environment.apiUrl}/auth/forgot-password/verify`,
+          { email: email.trim(), otp: otp.trim() }
+        )
+      );
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.error?.message || 'Mã OTP không chính xác hoặc đã hết hạn!'
+      };
+    }
+  }
+
+  async resetPasswordOnServer(email: string, otp: string, newPassword: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      await firstValueFrom(
+        this.http.post<{ reset: boolean }>(
+          `${environment.apiUrl}/auth/forgot-password/reset`,
+          { email: email.trim(), otp: otp.trim(), newPassword }
+        )
+      );
+      this.resetPassword(email, newPassword);
+      sessionStorage.removeItem(this.OTP_STORAGE_KEY);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.error?.message || 'Cập nhật mật khẩu thất bại. Vui lòng thử lại!'
+      };
+    }
   }
 
   // Xác minh mã OTP

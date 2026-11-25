@@ -83,7 +83,7 @@ export class ForgotPasswordComponent implements OnDestroy {
   }
 
   // BƯỚC 2: XÁC THỰC MÃ OTP TỪ GMAIL
-  onVerifyOtp() {
+  async onVerifyOtp() {
     this.errorMessage = '';
 
     const otpTrim = this.otpCode.trim();
@@ -97,15 +97,20 @@ export class ForgotPasswordComponent implements OnDestroy {
       return;
     }
 
-    const result = this.authService.verifyOtp(this.email, otpTrim);
+    this.isSending = true;
+    const result = await this.authService.verifyOtpOnServer(this.email, otpTrim);
+    this.isSending = false;
+
     if (!result.success) {
       this.errorMessage = result.message || 'Mã OTP không hợp lệ!';
+      this.cdr.detectChanges();
       return;
     }
 
     this.clearCountdown();
     this.infoMessage = 'Mã OTP chính xác! Vui lòng thiết lập mật khẩu mới.';
     this.currentStep = 3;
+    this.cdr.detectChanges();
   }
 
   // Gửi lại mã OTP
@@ -115,7 +120,7 @@ export class ForgotPasswordComponent implements OnDestroy {
   }
 
   // BƯỚC 3: ĐẶT LẠI MẬT KHẨU MỚI
-  onResetPassword() {
+  async onResetPassword() {
     this.errorMessage = '';
     this.successMessage = '';
 
@@ -134,13 +139,18 @@ export class ForgotPasswordComponent implements OnDestroy {
       return;
     }
 
-    const updated = this.authService.resetPassword(this.email, this.newPassword);
-    if (!updated) {
-      this.errorMessage = 'Cập nhật mật khẩu thất bại. Vui lòng thử lại!';
+    this.isSending = true;
+    const result = await this.authService.resetPasswordOnServer(this.email, this.otpCode, this.newPassword);
+    this.isSending = false;
+
+    if (!result.success) {
+      this.errorMessage = result.message || 'Cập nhật mật khẩu thất bại. Vui lòng thử lại!';
+      this.cdr.detectChanges();
       return;
     }
 
     this.successMessage = 'Đặt lại mật khẩu thành công! Đang chuyển về trang Đăng nhập...';
+    this.cdr.detectChanges();
 
     setTimeout(() => {
       this.router.navigate(['/login'], {

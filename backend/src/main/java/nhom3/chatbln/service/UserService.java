@@ -45,7 +45,15 @@ public class UserService {
             user.setFullName(request.getFullName().trim());
         }
         if (request.getEmail() != null) {
-            user.setEmail(request.getEmail().isBlank() ? null : request.getEmail().trim());
+            String trimmedEmail = request.getEmail().trim();
+            if (trimmedEmail.isEmpty()) {
+                user.setEmail(null);
+            } else {
+                if (userRepository.existsByEmailIgnoreCaseAndIdNot(trimmedEmail, user.getId())) {
+                    throw new IllegalArgumentException("Địa chỉ email này đã được sử dụng bởi tài khoản khác");
+                }
+                user.setEmail(trimmedEmail);
+            }
         }
         if (request.getPhone() != null) {
             user.setPhone(request.getPhone().isBlank() ? null : request.getPhone().trim());

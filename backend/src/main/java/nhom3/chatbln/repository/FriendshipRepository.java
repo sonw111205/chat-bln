@@ -52,6 +52,11 @@ public interface FriendshipRepository extends JpaRepository<Friendship, Long> {
             Long addresseeId
     );
 
+    Optional<Friendship> findByIdAndRequester_Id(
+            Long id,
+            Long requesterId
+    );
+
     boolean existsByRequester_IdAndAddressee_IdAndStatus(
             Long requesterId,
             Long addresseeId,
@@ -71,4 +76,15 @@ public interface FriendshipRepository extends JpaRepository<Friendship, Long> {
            OR (f.requester.id = :u2 AND f.addressee.id = :u1)
     """)
     int deleteBetweenUsers(@Param("u1") Long userId1, @Param("u2") Long userId2);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        DELETE FROM Friendship f
+        WHERE f.id = :id AND f.requester.id = :requesterId AND f.status = :status
+    """)
+    int deleteByIdAndRequesterIdAndStatus(
+            @Param("id") Long id,
+            @Param("requesterId") Long requesterId,
+            @Param("status") FriendshipStatus status
+    );
 }
