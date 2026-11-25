@@ -208,9 +208,14 @@ public class MessageService {
         List<Long> targetIds = targetMessages.stream().map(Message::getId).toList();
 
         if ("FOR_EVERYONE".equals(mode)) {
+            List<ConversationMember> groupMembersSnapshot = conversation.getType() == ConversationType.GROUP
+                    ? memberRepository.findByConversation_Id(convId)
+                    : List.of();
+            boolean hasExplicitAdmin = groupMembersSnapshot.stream()
+                    .anyMatch(x -> x.getRole() == ConversationMemberRole.ADMIN);
             boolean isGroupAdminOrCreator = conversation.getType() == ConversationType.GROUP && (
                     membership.getRole() == ConversationMemberRole.ADMIN ||
-                    (conversation.getCreatedBy() != null && conversation.getCreatedBy().getId().equals(currentUserId))
+                    (!hasExplicitAdmin && conversation.getCreatedBy() != null && conversation.getCreatedBy().getId().equals(currentUserId))
             );
 
             // Trong nhóm: thành viên thường chỉ được xóa với mọi người đối với tin nhắn do chính mình gửi;

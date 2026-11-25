@@ -1,14 +1,17 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewChecked, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ChatService } from '../../services/chat.service';
 import { WebSocketService } from '../../services/websocket.service';
 import {
   DeleteMessagesResponse,
   FriendshipEventDto,
+  GroupInvitePreviewResponse,
+  GroupJoinRequestDto,
   GroupMemberDto,
+  GroupVisibilityType,
   MessageDeleteMode,
   MessageDto,
   PresenceEvent,
@@ -63,6 +66,10 @@ export interface Conversation {
   isPinned?: boolean;
   isBlocked?: boolean;
   isGroup?: boolean;
+  groupVisibility?: GroupVisibilityType | string;
+  inviteCode?: string;
+  pendingJoinRequestCount?: number;
+  pendingJoinRequests?: GroupJoinRequestDto[];
   currentUserRole?: string;
   memberCount?: number;
   groupMembers?: GroupMemberDto[];
@@ -132,9 +139,20 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   showComposeModal: boolean = false;
   showCreateGroupModal: boolean = false;
   groupNameInput: string = '';
+  groupVisibilityInput: GroupVisibilityType = 'PUBLIC';
   selectedGroupMembers: string[] = [];
   selectedGroupMemberIds: number[] = [];
   isCreatingGroup: boolean = false;
+
+  // Tham gia nhóm qua link / mã mời & phê duyệt yêu cầu vào nhóm riêng
+  showJoinGroupModal: boolean = false;
+  joinInviteInput: string = '';
+  joinInvitePreview: GroupInvitePreviewResponse | null = null;
+  isLoadingJoinPreview: boolean = false;
+  isSubmittingJoinGroup: boolean = false;
+  joinGroupFeedback: string = '';
+  joinGroupIsError: boolean = false;
+  isUpdatingGroupSettings: boolean = false;
 
   // Chế độ chọn xóa 1 hoặc nhiều tin nhắn (FOR_ME / FOR_EVERYONE)
   isMessageSelectionMode: boolean = false;
@@ -280,6 +298,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   constructor(
     private router: Router,
+    private route: ActivatedRoute,
     private authService: AuthService,
     private chatService: ChatService,
     private wsService: WebSocketService,
@@ -287,9 +306,21 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   ) {}
 
   ngOnInit() {
+    const routeInviteCode =
+      this.route.snapshot.paramMap.get('inviteCode') ||
+      this.route.snapshot.queryParamMap.get('join') ||
+      (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('chat_bln_pending_join_code') || '' : '');
+
     const authUser = this.authService.getCurrentUser();
     if (!authUser) {
-      this.router.navigate(['/login']);
+      if (routeInviteCode) {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('chat_bln_pending_join_code', routeInviteCode);
+        }
+        this.router.navigate(['/login'], { queryParams: { join: routeInviteCode } });
+      } else {
+        this.router.navigate(['/login']);
+      }
       return;
     }
 
@@ -327,6 +358,13 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.handlePresenceEvent(ev);
       });
       this.wsService.connect();
+      if (routeInviteCode) {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('chat_bln_pending_join_code');
+        }
+        this.router.navigate(['/chat'], { replaceUrl: true });
+        this.openJoinGroupModalWithCode(routeInviteCode);
+      }
     } else if (this.conversations.length > 0 && (typeof window === 'undefined' || window.innerWidth >= 768)) {
       this.selectChat(this.conversations[0], false);
     }
@@ -793,6 +831,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               isMuted: existing?.isMuted,
               isBlocked: existing?.isBlocked,
               isGroup: item.type === 'GROUP',
+              groupVisibility: item.groupVisibility || existing?.groupVisibility || (item.type === 'GROUP' ? 'PUBLIC' : undefined),
+              inviteCode: item.inviteCode || existing?.inviteCode,
+              pendingJoinRequestCount: item.pendingJoinRequestCount ?? existing?.pendingJoinRequestCount ?? 0,
+              pendingJoinRequests: existing?.pendingJoinRequests || [],
               currentUserRole: item.currentUserRole || existing?.currentUserRole,
               memberCount: item.memberCount ?? item.members?.length ?? existing?.memberCount,
               groupMembers: item.members || existing?.groupMembers || [],
@@ -818,6 +860,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
             const sameActive = this.conversations.find(c => c.id === prevActiveId);
             if (sameActive) {
               this.activeChat = sameActive;
+              if (sameActive.isGroup && this.canModerateActiveGroup(sameActive)) {
+                this.loadPendingJoinRequestsForGroup(sameActive);
+              }
             }
           } else if (autoSelectFirst && this.conversations.length > 0 && !this.activeChat) {
             const isDesktop = typeof window === 'undefined' || window.innerWidth >= 768;
@@ -1271,6 +1316,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.subscribeConversationTopic(chat);
       if (chat.isGroup) {
         this.loadGroupMembers(chat);
+        if (this.canModerateActiveGroup(chat)) {
+          this.loadPendingJoinRequestsForGroup(chat);
+        }
       }
       this.chatService.getMessages(chat.id).subscribe({
         next: res => {
@@ -1436,9 +1484,15 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   openCreateGroupFromCompose() {
     this.showComposeModal = false;
     this.groupNameInput = '';
+    this.groupVisibilityInput = 'PUBLIC';
     this.selectedGroupMembers = [];
     this.selectedGroupMemberIds = [];
     this.showCreateGroupModal = true;
+  }
+
+  openJoinGroupFromCompose() {
+    this.showComposeModal = false;
+    this.openJoinGroupModalWithCode('');
   }
 
   openAddFriendFromCompose() {
@@ -1691,6 +1745,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   openCreateGroupModal() {
+    this.groupVisibilityInput = 'PUBLIC';
     if (this.activeChat && !this.activeChat.isGroup) {
       this.groupNameInput = `Nhóm ${this.activeChat.name}`;
       this.selectedGroupMembers = [this.activeChat.name];
@@ -1725,12 +1780,12 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   createGroupChat() {
     const name = this.groupNameInput.trim();
-    if (!name || this.selectedGroupMemberIds.length === 0) return;
+    if (!name) return;
 
     if (this.authService.getToken()) {
       this.isCreatingGroup = true;
       this.syncView();
-      this.chatService.createGroupConversation(name, this.selectedGroupMemberIds).subscribe({
+      this.chatService.createGroupConversation(name, this.selectedGroupMemberIds, this.groupVisibilityInput).subscribe({
         next: res => {
           this.isCreatingGroup = false;
           const groupConv: Conversation = {
@@ -1741,6 +1796,11 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
             statusText: 'Nhóm trò chuyện',
             unreadCount: 0,
             isGroup: true,
+            groupVisibility: (res.groupVisibility as GroupVisibilityType) || this.groupVisibilityInput,
+            inviteCode: res.inviteCode,
+            currentUserRole: 'ADMIN',
+            pendingJoinRequestCount: 0,
+            pendingJoinRequests: [],
             gender: 'Khác',
             dob: '',
             phone: '',
@@ -1752,11 +1812,12 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           };
           this.conversations.unshift(groupConv);
           this.subscribeConversationTopic(groupConv);
-              this.showCreateGroupModal = false;
-              this.activeTab = 'messages';
-              this.selectChat(groupConv);
-              this.loadGroupMembers(groupConv);
-              this.chatService.sendMessage(res.id, `Đã tạo nhóm "${name}".`).subscribe({
+          this.showCreateGroupModal = false;
+          this.activeTab = 'messages';
+          this.selectChat(groupConv);
+          this.loadGroupMembers(groupConv);
+          const visLabel = groupConv.groupVisibility === 'PRIVATE' ? 'nhóm riêng tư' : 'nhóm công khai';
+          this.chatService.sendMessage(res.id, `Đã tạo ${visLabel} "${name}".`).subscribe({
             next: dto => {
               if (!groupConv.messages.some(m => m.id === dto.id)) {
                 groupConv.messages.push(this.mapBackendMessage(dto));
@@ -1766,7 +1827,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
             },
             error: () => {}
           });
-          this.showToast(`Đã tạo nhóm "${name}"!`);
+          this.showToast(`Đã tạo ${visLabel} "${name}"!`);
           this.syncView();
         },
         error: err => {
@@ -2035,11 +2096,22 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.saveUserConversations();
   }
 
-  // ================= THÀNH VIÊN NHÓM & HỦY KẾT BẠN / KẾT BẠN LẠI =================
+  // ================= THÀNH VIÊN NHÓM, PHÓ NHÓM, ĐỔI TRƯỞNG NHÓM & LINK MỜI =================
 
-  private handleFriendshipEvent(_ev: FriendshipEventDto): void {
+  private handleFriendshipEvent(ev: FriendshipEventDto): void {
     this.loadReceivedFriendRequests();
     this.loadUserConversations(this.currentUser.username, false);
+    if (this.activeChat?.isGroup) {
+      this.loadGroupMembers(this.activeChat);
+      if (this.canModerateActiveGroup(this.activeChat)) {
+        this.loadPendingJoinRequestsForGroup(this.activeChat);
+      }
+    }
+    if (ev?.type === 'GROUP_JOIN_REQUESTED') {
+      this.showToast('Có yêu cầu tham gia nhóm riêng mới đang chờ phê duyệt!');
+    } else if (ev?.type === 'GROUP_JOIN_APPROVED') {
+      this.showToast('Yêu cầu tham gia nhóm đã được phê duyệt!');
+    }
     if (this.showAddFriendModal && this.friendSearchKeyword.trim()) {
       this.searchUsersForFriend();
     }
@@ -2052,9 +2124,368 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         chat.groupMembers = members || [];
         chat.memberCount = chat.groupMembers.length;
         chat.statusText = `${chat.memberCount} thành viên`;
+        const selfMember = chat.groupMembers.find(m => this.isCurrentUserMember(m));
+        if (selfMember?.role) {
+          chat.currentUserRole = selfMember.role.toUpperCase();
+        }
+        if (this.canModerateActiveGroup(chat)) {
+          this.loadPendingJoinRequestsForGroup(chat);
+        }
         this.syncView();
       },
       error: () => {}
+    });
+  }
+
+  isActiveGroupLeader(chat: Conversation | null = this.activeChat): boolean {
+    return !!chat?.isGroup && (chat.currentUserRole || '').toUpperCase() === 'ADMIN';
+  }
+
+  canModerateActiveGroup(chat: Conversation | null = this.activeChat): boolean {
+    if (!chat?.isGroup) return false;
+    const r = (chat.currentUserRole || '').toUpperCase();
+    return r === 'ADMIN' || r === 'DEPUTY';
+  }
+
+  formatGroupRoleLabel(role?: string): string {
+    const clean = (role || '').toUpperCase();
+    if (clean === 'ADMIN') return 'Trưởng nhóm';
+    if (clean === 'DEPUTY') return 'Phó nhóm';
+    return 'Thành viên';
+  }
+
+  groupRoleBadgeClass(role?: string): string {
+    const clean = (role || '').toUpperCase();
+    if (clean === 'ADMIN') return 'admin';
+    if (clean === 'DEPUTY') return 'deputy';
+    return '';
+  }
+
+  getGroupShareUrl(chat: Conversation | null = this.activeChat): string {
+    if (!chat?.inviteCode) return '';
+    const origin = typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://chat-bln.fishu.io.vn';
+    return `${origin}/join/${chat.inviteCode}`;
+  }
+
+  copyGroupShareLink(chat: Conversation | null = this.activeChat): void {
+    const url = this.getGroupShareUrl(chat);
+    if (!url) {
+      this.showToast('Nhóm này chưa có mã liên kết mời.');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(
+        () => this.showToast('Đã sao chép liên kết mời nhóm!'),
+        () => this.fallbackCopyText(url)
+      );
+    } else {
+      this.fallbackCopyText(url);
+    }
+  }
+
+  private fallbackCopyText(text: string): void {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      this.showToast('Đã sao chép liên kết mời nhóm!');
+    } catch {
+      this.showToast(`Link mời nhóm: ${text}`);
+    }
+  }
+
+  regenerateActiveGroupInviteLink(): void {
+    if (!this.activeChat?.isGroup || !this.canModerateActiveGroup(this.activeChat) || this.isUpdatingGroupSettings) {
+      return;
+    }
+    const targetChat = this.activeChat;
+    if (!confirm('Tạo liên kết mời mới? Liên kết mời cũ của nhóm sẽ không còn hiệu lực.')) {
+      return;
+    }
+    this.isUpdatingGroupSettings = true;
+    this.chatService.regenerateInviteCode(targetChat.id).subscribe({
+      next: res => {
+        this.isUpdatingGroupSettings = false;
+        targetChat.inviteCode = res.inviteCode;
+        this.showToast('Đã tạo mới liên kết mời nhóm!');
+        this.syncView();
+      },
+      error: err => {
+        this.isUpdatingGroupSettings = false;
+        this.showToast(err?.error?.message || 'Không thể làm mới liên kết mời.');
+        this.syncView();
+      }
+    });
+  }
+
+  changeActiveGroupVisibility(nextVisibility: GroupVisibilityType): void {
+    if (!this.activeChat?.isGroup || !this.isActiveGroupLeader(this.activeChat) || this.isUpdatingGroupSettings) {
+      return;
+    }
+    const current = ((this.activeChat.groupVisibility || 'PUBLIC') as string).toUpperCase();
+    if (current === nextVisibility) return;
+
+    const targetChat = this.activeChat;
+    this.isUpdatingGroupSettings = true;
+    this.chatService.updateGroupVisibility(targetChat.id, nextVisibility).subscribe({
+      next: res => {
+        this.isUpdatingGroupSettings = false;
+        targetChat.groupVisibility = (res.groupVisibility as GroupVisibilityType) || nextVisibility;
+        if (res.inviteCode) {
+          targetChat.inviteCode = res.inviteCode;
+        }
+        this.showToast(
+          nextVisibility === 'PRIVATE'
+            ? 'Đã chuyển sang Nhóm riêng tư (cần Trưởng/Phó nhóm duyệt khi vào qua link).'
+            : 'Đã chuyển sang Nhóm công khai (bấm link tham gia trực tiếp).'
+        );
+        this.syncView();
+      },
+      error: err => {
+        this.isUpdatingGroupSettings = false;
+        this.showToast(err?.error?.message || 'Không thể đổi chế độ nhóm.');
+        this.syncView();
+      }
+    });
+  }
+
+  toggleDeputyRoleForMember(member: GroupMemberDto): void {
+    if (!this.activeChat?.isGroup || !this.isActiveGroupLeader(this.activeChat) || this.isCurrentUserMember(member)) {
+      return;
+    }
+    const targetChat = this.activeChat;
+    const isCurrentlyDeputy = (member.role || '').toUpperCase() === 'DEPUTY';
+    const nextRole: 'DEPUTY' | 'MEMBER' = isCurrentlyDeputy ? 'MEMBER' : 'DEPUTY';
+    const displayName = member.fullName || member.username;
+
+    this.chatService.updateGroupMemberRole(targetChat.id, member.id, nextRole).subscribe({
+      next: updatedMembers => {
+        targetChat.groupMembers = updatedMembers || [];
+        this.showToast(
+          nextRole === 'DEPUTY'
+            ? `Đã bổ nhiệm ${displayName} làm Phó nhóm!`
+            : `Đã gỡ vai trò Phó nhóm của ${displayName}.`
+        );
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể cập nhật vai trò thành viên.');
+        this.syncView();
+      }
+    });
+  }
+
+  transferLeadershipToMember(member: GroupMemberDto): void {
+    if (!this.activeChat?.isGroup || !this.isActiveGroupLeader(this.activeChat) || this.isCurrentUserMember(member)) {
+      return;
+    }
+    const targetChat = this.activeChat;
+    const displayName = member.fullName || member.username;
+    if (!confirm(`Chuyển quyền Trưởng nhóm "${targetChat.name}" cho ${displayName} (@${member.username})? Bạn sẽ trở thành Thành viên thường.`)) {
+      return;
+    }
+
+    this.chatService.transferGroupLeadership(targetChat.id, member.id).subscribe({
+      next: updatedMembers => {
+        targetChat.groupMembers = updatedMembers || [];
+        targetChat.currentUserRole = 'MEMBER';
+        targetChat.pendingJoinRequestCount = 0;
+        targetChat.pendingJoinRequests = [];
+        this.showToast(`Đã chuyển quyền Trưởng nhóm cho ${displayName}!`);
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể chuyển quyền Trưởng nhóm.');
+        this.syncView();
+      }
+    });
+  }
+
+  loadPendingJoinRequestsForGroup(chat: Conversation): void {
+    if (!chat.isGroup || !this.canModerateActiveGroup(chat) || !this.authService.getToken()) {
+      return;
+    }
+    this.chatService.getPendingGroupJoinRequests(chat.id).subscribe({
+      next: list => {
+        chat.pendingJoinRequests = list || [];
+        chat.pendingJoinRequestCount = chat.pendingJoinRequests.length;
+        this.syncView();
+      },
+      error: () => {}
+    });
+  }
+
+  approveJoinRequestItem(req: GroupJoinRequestDto): void {
+    if (!this.activeChat?.isGroup) return;
+    const targetChat = this.activeChat;
+    this.chatService.approveGroupJoinRequest(targetChat.id, req.id).subscribe({
+      next: () => {
+        targetChat.pendingJoinRequests = (targetChat.pendingJoinRequests || []).filter(r => r.id !== req.id);
+        targetChat.pendingJoinRequestCount = targetChat.pendingJoinRequests.length;
+        this.loadGroupMembers(targetChat);
+        this.showToast(`Đã duyệt ${req.fullName || req.username} vào nhóm!`);
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể duyệt yêu cầu tham gia.');
+        this.syncView();
+      }
+    });
+  }
+
+  rejectJoinRequestItem(req: GroupJoinRequestDto): void {
+    if (!this.activeChat?.isGroup) return;
+    const targetChat = this.activeChat;
+    this.chatService.rejectGroupJoinRequest(targetChat.id, req.id).subscribe({
+      next: () => {
+        targetChat.pendingJoinRequests = (targetChat.pendingJoinRequests || []).filter(r => r.id !== req.id);
+        targetChat.pendingJoinRequestCount = targetChat.pendingJoinRequests.length;
+        this.showToast(`Đã từ chối yêu cầu của ${req.fullName || req.username}.`);
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể từ chối yêu cầu tham gia.');
+        this.syncView();
+      }
+    });
+  }
+
+  extractInviteCodeFromLink(raw?: string): string | null {
+    if (!raw) return null;
+    const match = raw.match(/\/join\/([a-zA-Z0-9_-]+)/i);
+    if (match && match[1]) {
+      return match[1];
+    }
+    if (/^grp_[a-zA-Z0-9_-]+$/i.test(raw.trim())) {
+      return raw.trim();
+    }
+    return null;
+  }
+
+  handleMessageLinkClick(href?: string, event?: Event): void {
+    const code = this.extractInviteCodeFromLink(href);
+    if (!code) return;
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    this.openJoinGroupModalWithCode(code);
+  }
+
+  openJoinGroupModalWithCode(rawCodeOrLink: string = ''): void {
+    this.joinInviteInput = rawCodeOrLink.trim();
+    this.joinInvitePreview = null;
+    this.joinGroupFeedback = '';
+    this.joinGroupIsError = false;
+    this.isSubmittingJoinGroup = false;
+    this.showJoinGroupModal = true;
+    this.syncView();
+
+    if (this.joinInviteInput) {
+      this.previewGroupInvite();
+    }
+  }
+
+  closeJoinGroupModal(): void {
+    this.showJoinGroupModal = false;
+    this.isLoadingJoinPreview = false;
+    this.isSubmittingJoinGroup = false;
+  }
+
+  previewGroupInvite(): void {
+    const raw = this.joinInviteInput.trim();
+    if (!raw) {
+      this.joinInvitePreview = null;
+      return;
+    }
+    const code = this.extractInviteCodeFromLink(raw) || raw.replace(/\/+$/, '').split('/').pop() || raw;
+    this.isLoadingJoinPreview = true;
+    this.joinGroupFeedback = '';
+    this.joinGroupIsError = false;
+    this.syncView();
+
+    this.chatService.getGroupInvitePreview(code).subscribe({
+      next: preview => {
+        this.isLoadingJoinPreview = false;
+        this.joinInvitePreview = preview;
+        this.syncView();
+      },
+      error: err => {
+        this.isLoadingJoinPreview = false;
+        this.joinInvitePreview = null;
+        this.joinGroupIsError = true;
+        this.joinGroupFeedback = err?.error?.message || 'Không tìm thấy nhóm tương ứng với liên kết hoặc mã mời này.';
+        this.syncView();
+      }
+    });
+  }
+
+  submitJoinGroupFromModal(): void {
+    const code = this.joinInvitePreview?.inviteCode ||
+      this.extractInviteCodeFromLink(this.joinInviteInput) ||
+      this.joinInviteInput.trim().replace(/\/+$/, '').split('/').pop() || '';
+    if (!code || this.isSubmittingJoinGroup) return;
+
+    if (this.joinInvitePreview?.alreadyMember) {
+      const existing = this.conversations.find(c => c.id === this.joinInvitePreview?.conversationId);
+      this.showJoinGroupModal = false;
+      if (existing) {
+        this.activeTab = 'messages';
+        this.selectChat(existing);
+      }
+      return;
+    }
+
+    this.isSubmittingJoinGroup = true;
+    this.joinGroupFeedback = '';
+    this.joinGroupIsError = false;
+    this.syncView();
+
+    this.chatService.joinGroupByInviteCode(code).subscribe({
+      next: res => {
+        this.isSubmittingJoinGroup = false;
+        if (res.status === 'JOINED' || res.status === 'ALREADY_MEMBER') {
+          this.showJoinGroupModal = false;
+          this.showToast(res.message || `Đã tham gia nhóm "${res.name}"!`);
+          this.chatService.getConversations().subscribe({
+            next: items => {
+              this.loadUserConversations(this.currentUser.username, false);
+              setTimeout(() => {
+                const target = this.conversations.find(c => c.id === res.conversationId);
+                if (target) {
+                  this.activeTab = 'messages';
+                  this.selectChat(target);
+                }
+              }, 250);
+            },
+            error: () => {
+              this.loadUserConversations(this.currentUser.username, false);
+            }
+          });
+          return;
+        }
+
+        // PENDING_APPROVAL (Nhóm riêng tư)
+        if (this.joinInvitePreview) {
+          this.joinInvitePreview.joinStatus = 'PENDING';
+        }
+        this.joinGroupIsError = false;
+        this.joinGroupFeedback = res.message;
+        this.syncView();
+      },
+      error: err => {
+        this.isSubmittingJoinGroup = false;
+        this.joinGroupIsError = true;
+        this.joinGroupFeedback = err?.error?.message || 'Không thể tham gia nhóm lúc này.';
+        this.syncView();
+      }
     });
   }
 

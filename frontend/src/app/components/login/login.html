@@ -6,6 +6,15 @@
       <p class="auth-subtitle">Sử dụng tài khoản hoặc email để tiếp tục</p>
     </div>
 
+    <div *ngIf="invitePreview" class="sys-banner sys-banner-info" role="status">
+      <i class="bi mt-1" [ngClass]="invitePreview.groupVisibility === 'PRIVATE' ? 'bi-shield-lock-fill' : 'bi-globe2'"></i>
+      <span>
+        Lời mời vào nhóm <strong>{{ invitePreview.name }}</strong>
+        ({{ invitePreview.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư • Cần duyệt' : 'Nhóm công khai' }} • {{ invitePreview.memberCount }} thành viên).
+        Đăng nhập để tiếp tục.
+      </span>
+    </div>
+
     <div *ngIf="successMessage" class="sys-banner sys-banner-success" role="alert">
       <i class="bi bi-check-circle-fill mt-1"></i>
       <span>{{ successMessage }}</span>

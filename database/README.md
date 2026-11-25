@@ -1,6 +1,6 @@
 # Database — Chat BLN
 
-Cơ sở dữ liệu MySQL / MariaDB cho hệ thống Chat BLN (7 bảng chuẩn hóa).
+Cơ sở dữ liệu MySQL / MariaDB cho hệ thống Chat BLN (8 bảng chuẩn hóa).
 
 ## Cấu trúc thư mục
 
@@ -8,11 +8,11 @@ Cơ sở dữ liệu MySQL / MariaDB cho hệ thống Chat BLN (7 bảng chuẩn
 database/
 ├── README.md               ← File này
 ├── erd/
-│   ├── README.md           ← Tài liệu & sơ đồ ERD (Mermaid + giải thích 7 bảng & ràng buộc)
-│   └── erd_chat_bln.svg    ← Ảnh sơ đồ ERD vector toàn bộ 7 bảng
+│   ├── README.md           ← Tài liệu & sơ đồ ERD (Mermaid + giải thích 8 bảng & ràng buộc)
+│   └── erd_chat_bln.svg    ← Ảnh sơ đồ ERD vector toàn bộ 8 bảng
 └── scripts/
     ├── README.md           ← Hướng dẫn chạy SQL scripts
-    ├── db.sql              ← Schema chính — DDL + sample data đầy đủ 7 bảng
+    ├── db.sql              ← Schema chính — DDL + sample data đầy đủ 8 bảng
     └── schema_private_chat.sql  ← Schema tách riêng cho dev/test chat 1-1
 ```
 
@@ -25,7 +25,7 @@ database/
 ## Cách sử dụng nhanh
 
 ```bash
-# Tạo DB + toàn bộ 7 bảng + dữ liệu mẫu
+# Tạo DB + toàn bộ 8 bảng + dữ liệu mẫu
 mysql -u root -p < scripts/db.sql
 ```
 

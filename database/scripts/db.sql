@@ -1,6 +1,6 @@
 -- =====================================================
 -- PROJECT: CHAT BLN
--- DATABASE: chat_bln
+-- DATABASE: chat_bln (8 BẢNG CHUẨN HÓA)
 -- COMPATIBLE: MySQL 8.0/8.4+ & MariaDB 10.6/11.4+
 -- =====================================================
 
@@ -12,6 +12,7 @@ USE chat_bln;
 
 -- Xóa bảng theo thứ tự ngược lại của khóa ngoại nếu chạy lại script
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS group_join_requests;
 DROP TABLE IF EXISTS friend_request_logs;
 DROP TABLE IF EXISTS hidden_messages;
 DROP TABLE IF EXISTS conversation_members;
@@ -99,7 +100,7 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
--- 2b. FRIEND REQUEST LOGS (Giới hạn tối đa 5 lần/ngày/cặp chống spam)
+-- 3. FRIEND REQUEST LOGS (Giới hạn tối đa 5 lần/ngày/cặp chống spam)
 -- =====================================================
 
 CREATE TABLE friend_request_logs (
@@ -127,7 +128,7 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
--- 3. CONVERSATIONS
+-- 4. CONVERSATIONS
 -- =====================================================
 
 CREATE TABLE conversations (
@@ -135,6 +136,8 @@ CREATE TABLE conversations (
 
     name VARCHAR(100) DEFAULT NULL,
     type VARCHAR(20) NOT NULL,
+    group_visibility VARCHAR(20) DEFAULT NULL,
+    invite_code VARCHAR(32) DEFAULT NULL,
 
     created_by BIGINT DEFAULT NULL,
 
@@ -147,6 +150,9 @@ CREATE TABLE conversations (
         REFERENCES users(id)
         ON DELETE SET NULL,
 
+    CONSTRAINT uq_conv_invite_code
+        UNIQUE (invite_code),
+
     CONSTRAINT chk_conv_type
         CHECK (type IN ('PRIVATE', 'GROUP')),
 
@@ -157,6 +163,13 @@ CREATE TABLE conversations (
             (type = 'GROUP' AND name IS NOT NULL)
         ),
 
+    CONSTRAINT chk_conv_group_visibility
+        CHECK (
+            (type = 'PRIVATE' AND group_visibility IS NULL)
+            OR
+            (type = 'GROUP' AND group_visibility IN ('PUBLIC', 'PRIVATE'))
+        ),
+
     INDEX idx_conv_created_by (created_by),
     INDEX idx_conv_type (type)
 ) ENGINE=InnoDB
@@ -165,7 +178,7 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
--- 4. MESSAGES (Đặt trước conversation_members vì có FK trỏ tới)
+-- 5. MESSAGES (Đặt trước conversation_members vì có FK trỏ tới)
 -- =====================================================
 
 CREATE TABLE messages (
@@ -202,7 +215,7 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
--- 5. CONVERSATION MEMBERS
+-- 6. CONVERSATION MEMBERS (ADMIN = Trưởng nhóm, DEPUTY = Phó nhóm, MEMBER = Thành viên)
 -- =====================================================
 
 CREATE TABLE conversation_members (
@@ -236,7 +249,7 @@ CREATE TABLE conversation_members (
         UNIQUE (conversation_id, user_id),
 
     CONSTRAINT chk_cm_role
-        CHECK (role IN ('ADMIN', 'MEMBER')),
+        CHECK (role IN ('ADMIN', 'DEPUTY', 'MEMBER')),
 
     INDEX idx_cm_user (user_id),
     INDEX idx_cm_last_read (last_read_message_id)
@@ -246,7 +259,7 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
--- 6. HIDDEN MESSAGES (Xóa tin nhắn ở phía tôi - FOR_ME)
+-- 7. HIDDEN MESSAGES (Xóa tin nhắn ở phía tôi - FOR_ME)
 -- =====================================================
 
 CREATE TABLE hidden_messages (
@@ -278,6 +291,51 @@ COLLATE=utf8mb4_unicode_ci;
 
 
 -- =====================================================
+-- 8. GROUP JOIN REQUESTS (Phê duyệt tham gia nhóm riêng tư bởi ADMIN / DEPUTY)
+-- =====================================================
+
+CREATE TABLE group_join_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    conversation_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    reviewed_by BIGINT DEFAULT NULL,
+
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+        ON UPDATE CURRENT_TIMESTAMP(3),
+
+    CONSTRAINT fk_gjr_conv
+        FOREIGN KEY (conversation_id)
+        REFERENCES conversations(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_gjr_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_gjr_reviewer
+        FOREIGN KEY (reviewed_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT uq_gjr_conv_user
+        UNIQUE (conversation_id, user_id),
+
+    CONSTRAINT chk_gjr_status
+        CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+
+    INDEX idx_gjr_conv_status (conversation_id, status),
+    INDEX idx_gjr_user_status (user_id, status)
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================
 -- SAMPLE DATA
 -- =====================================================
 
@@ -303,10 +361,10 @@ VALUES
 
 -- Conversations
 INSERT INTO conversations
-(name, type, created_by)
+(name, type, group_visibility, invite_code, created_by)
 VALUES
-(NULL, 'PRIVATE', 1),
-('Nhóm 3 Đồ Án Chat BLN', 'GROUP', 1);
+(NULL, 'PRIVATE', NULL, NULL, 1),
+('Nhóm 3 Đồ Án Chat BLN', 'GROUP', 'PUBLIC', 'grp_nhom3doan01', 1);
 
 
 -- Messages
@@ -325,6 +383,6 @@ VALUES
 (1, 1, 'MEMBER', 2),
 (1, 2, 'MEMBER', 2),
 (2, 1, 'ADMIN', 3),
-(2, 2, 'MEMBER', 3),
+(2, 2, 'DEPUTY', 3),
 (2, 3, 'MEMBER', 3),
 (2, 4, 'MEMBER', 3);

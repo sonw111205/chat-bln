@@ -18,6 +18,13 @@ public class Conversation {
     @Column(name = "type", nullable = false)
     private ConversationType type;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "group_visibility", length = 20)
+    private GroupVisibility groupVisibility;
+
+    @Column(name = "invite_code", length = 32, unique = true)
+    private String inviteCode;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
@@ -49,6 +56,22 @@ public class Conversation {
 
     public void setType(ConversationType type) {
         this.type = type;
+    }
+
+    public GroupVisibility getGroupVisibility() {
+        return groupVisibility;
+    }
+
+    public void setGroupVisibility(GroupVisibility groupVisibility) {
+        this.groupVisibility = groupVisibility;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
+    }
+
+    public void setInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
     }
 
     public User getCreatedBy() {

@@ -1,7 +1,6 @@
 package nhom3.chatbln.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -11,8 +10,9 @@ public class CreateGroupConversationRequest {
     @Size(max = 100, message = "Tên nhóm tối đa 100 ký tự")
     private String name;
 
-    @NotEmpty(message = "Cần chọn ít nhất 1 thành viên")
     private List<Long> memberIds;
+
+    private String groupVisibility;
 
     public CreateGroupConversationRequest() {
     }
@@ -31,5 +31,13 @@ public class CreateGroupConversationRequest {
 
     public void setMemberIds(List<Long> memberIds) {
         this.memberIds = memberIds;
+    }
+
+    public String getGroupVisibility() {
+        return groupVisibility;
+    }
+
+    public void setGroupVisibility(String groupVisibility) {
+        this.groupVisibility = groupVisibility;
     }
 }

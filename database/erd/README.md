@@ -1,18 +1,18 @@
 # ERD — Chat BLN Database Design
 
-Sơ đồ quan hệ thực thể (Entity-Relationship Diagram) cho toàn bộ cơ sở dữ liệu `chat_bln` (7 bảng chuẩn hóa).
+Sơ đồ quan hệ thực thể (Entity-Relationship Diagram) cho toàn bộ cơ sở dữ liệu `chat_bln` (8 bảng chuẩn hóa).
 
 Nguồn DDL chính thức: [`db.sql`](../scripts/db.sql)
 
 ---
 
-## Sơ đồ trực quan (SVG — 7 bảng)
+## Sơ đồ trực quan (SVG — 8 bảng)
 
 ![ERD Chat BLN](./erd_chat_bln.svg)
 
 ---
 
-## ERD toàn hệ thống — Mermaid (7 bảng)
+## ERD toàn hệ thống — Mermaid (8 bảng)
 
 ```mermaid
 erDiagram
@@ -24,8 +24,11 @@ erDiagram
     users ||--o{ conversation_members : "tham gia (user_id)"
     users ||--o{ messages : "gửi (sender_id)"
     users ||--o{ hidden_messages : "ẩn riêng FOR_ME (user_id)"
+    users ||--o{ group_join_requests : "xin vào nhóm (user_id)"
+    users ||--o{ group_join_requests : "duyệt yêu cầu (reviewed_by)"
     conversations ||--o{ conversation_members : "chứa thành viên"
     conversations ||--o{ messages : "chứa tin nhắn"
+    conversations ||--o{ group_join_requests : "yêu cầu vào nhóm riêng"
     messages ||--o| conversation_members : "last_read_message_id"
     messages ||--o{ hidden_messages : "bị ẩn (message_id)"
 
@@ -41,6 +44,7 @@ erDiagram
         VARCHAR_300 bio "NULL"
         MEDIUMTEXT avatar_url "NULL"
         BOOLEAN is_online "DEFAULT FALSE"
+        VARCHAR_20 presence_status "ONLINE|IDLE|SLEEP|DND|OFFLINE"
         DATETIME_3 last_seen "NULL"
         DATETIME_3 created_at "DEFAULT NOW(3)"
         DATETIME_3 updated_at "ON UPDATE NOW(3)"
@@ -66,6 +70,8 @@ erDiagram
         BIGINT id PK "AUTO_INCREMENT"
         VARCHAR_100 name "NULL khi PRIVATE"
         VARCHAR_20 type "PRIVATE | GROUP"
+        VARCHAR_20 group_visibility "PUBLIC | PRIVATE | NULL"
+        VARCHAR_32 invite_code UK "UNIQUE, NULL khi PRIVATE"
         BIGINT created_by FK "-> users.id SET NULL"
         DATETIME_3 created_at "DEFAULT NOW(3)"
         DATETIME_3 updated_at "ON UPDATE NOW(3)"
@@ -75,7 +81,7 @@ erDiagram
         BIGINT id PK "AUTO_INCREMENT"
         BIGINT conversation_id FK "-> conversations.id CASCADE"
         BIGINT user_id FK "-> users.id CASCADE"
-        VARCHAR_20 role "ADMIN | MEMBER"
+        VARCHAR_20 role "ADMIN | DEPUTY | MEMBER"
         BIGINT last_read_message_id FK "-> messages.id SET NULL"
         DATETIME_3 joined_at "DEFAULT NOW(3)"
     }
@@ -98,49 +104,36 @@ erDiagram
         BIGINT message_id FK "-> messages.id CASCADE"
         DATETIME_3 created_at "DEFAULT NOW(3)"
     }
+
+    group_join_requests {
+        BIGINT id PK "AUTO_INCREMENT"
+        BIGINT conversation_id FK "-> conversations.id CASCADE"
+        BIGINT user_id FK "-> users.id CASCADE"
+        VARCHAR_20 status "PENDING | APPROVED | REJECTED"
+        BIGINT reviewed_by FK "-> users.id SET NULL"
+        DATETIME_3 created_at "DEFAULT NOW(3)"
+        DATETIME_3 updated_at "ON UPDATE NOW(3)"
+    }
 ```
 
 ---
 
-## Tổng quan vai trò 7 bảng
+## Tổng quan vai trò 8 bảng
 
 | # | Bảng | Vai trò nghiệp vụ |
 |---|------|-------------------|
-| 1 | `users` | Hồ sơ người dùng, xác thực BCrypt và trạng thái trực tuyến (`is_online`, `last_seen`) |
+| 1 | `users` | Hồ sơ người dùng, xác thực BCrypt và trạng thái hoạt động 5 chế độ (`is_online`, `presence_status`, `last_seen`) |
 | 2 | `friendships` | Trạng thái quan hệ kết bạn hiện hành (`PENDING`, `ACCEPTED`, `REJECTED`); xóa khi hủy kết bạn để về trạng thái chưa kết bạn |
 | 3 | `friend_request_logs` | Nhật ký từng lượt gửi lời mời kết bạn dùng để kiểm soát giới hạn **tối đa 5 lần/ngày/người nhận** chống spam |
-| 4 | `conversations` | Phòng trò chuyện 1-1 (`PRIVATE`) hoặc nhóm nhiều thành viên (`GROUP`) |
-| 5 | `conversation_members` | Danh sách thành viên hội thoại kèm vai trò (`ADMIN` / `MEMBER`) và mốc đọc tin nhắn |
+| 4 | `conversations` | Phòng trò chuyện 1-1 (`PRIVATE`) hoặc nhóm (`GROUP`), phân loại nhóm Công khai (`PUBLIC`) / Riêng tư (`PRIVATE`) và mã link mời `invite_code` |
+| 5 | `conversation_members` | Danh sách thành viên hội thoại kèm vai trò **Trưởng nhóm (`ADMIN`)**, **Phó nhóm (`DEPUTY`)**, **Thành viên (`MEMBER`)** và mốc đọc tin nhắn |
 | 6 | `messages` | Nội dung tin nhắn và tệp đính kèm (`IMAGE`, `VIDEO`, `FILE`, `LINK`); xóa tại đây khi thu hồi với mọi người (`FOR_EVERYONE`) |
 | 7 | `hidden_messages` | Lưu các dòng tin nhắn người dùng chọn **Xóa ở phía tôi** (`FOR_ME`) mà không ảnh hưởng người khác |
+| 8 | `group_join_requests` | Quản lý yêu cầu tham gia nhóm riêng tư qua link mời (`PENDING`, `APPROVED`, `REJECTED`), được duyệt bởi Trưởng nhóm (`ADMIN`) hoặc Phó nhóm (`DEPUTY`) |
 
 ---
 
-## Indexes tối ưu
-
-| Bảng | Index | Cột | Mục đích |
-|------|-------|-----|----------|
-| `users` | `uq_users_username` | `username` | Unique, tra cứu đăng nhập |
-| `users` | `idx_users_email` | `email` | Kiểm tra trùng email & tra cứu hồ sơ |
-| `users` | `idx_users_full_name` | `full_name` | Tìm kiếm bạn bè theo họ tên |
-| `users` | `idx_users_online` | `is_online` | Lọc trạng thái trực tuyến |
-| `friendships` | `uq_friendship` | `(requester_id, addressee_id)` | Unique pair, chống bản ghi trùng lặp |
-| `friendships` | `idx_friend_addressee_status` | `(addressee_id, status)` | Lấy danh sách lời mời `PENDING` đã nhận |
-| `friendships` | `idx_friend_requester_status` | `(requester_id, status)` | Lấy danh sách lời mời đã gửi / bạn bè |
-| `friend_request_logs` | `idx_frl_pair_time` | `(requester_id, addressee_id, created_at)` | Đếm nhanh số lượt gửi lời mời trong ngày (`00:00` – `24:00`, giới hạn ≤ 5) |
-| `conversations` | `idx_conv_created_by` | `created_by` | Tra cứu người tạo cuộc trò chuyện |
-| `conversations` | `idx_conv_type` | `type` | Lọc `PRIVATE` / `GROUP` |
-| `messages` | `idx_msg_conv_time_id` | `(conversation_id, created_at, id)` | **Query lịch sử tin nhắn** — composite index chính |
-| `messages` | `idx_msg_sender` | `sender_id` | Tra cứu tin nhắn theo người gửi |
-| `conversation_members` | `uq_conv_member` | `(conversation_id, user_id)` | Chống thêm trùng thành viên vào hội thoại |
-| `conversation_members` | `idx_cm_user` | `user_id` | Tìm toàn bộ hội thoại mà user tham gia |
-| `conversation_members` | `idx_cm_last_read` | `last_read_message_id` | Tối ưu đối chiếu tin nhắn đã đọc |
-| `hidden_messages` | `uq_hm_user_message` | `(user_id, message_id)` | Đảm bảo mỗi user chỉ đánh dấu ẩn 1 lần cho mỗi tin nhắn |
-| `hidden_messages` | `idx_hm_user` / `idx_hm_message` | `user_id` / `message_id` | Lọc `NOT EXISTS` tốc độ cao khi tải lịch sử tin nhắn |
-
----
-
-## Constraints nghiệp vụ
+## Constraints nghiệp vụ chính
 
 | Constraint | Bảng | Quy tắc |
 |-----------|------|---------|
@@ -148,23 +141,8 @@ erDiagram
 | `chk_friend_status` | `friendships` | `status` chỉ nhận `PENDING`, `ACCEPTED`, `REJECTED` |
 | `chk_conv_type` | `conversations` | `type` chỉ nhận `PRIVATE`, `GROUP` |
 | `chk_conv_name` | `conversations` | `PRIVATE` → `name IS NULL`; `GROUP` → `name IS NOT NULL` |
-| `chk_cm_role` | `conversation_members` | `role` chỉ nhận `ADMIN`, `MEMBER` |
+| `chk_conv_group_visibility` | `conversations` | `PRIVATE` → `group_visibility IS NULL`; `GROUP` → `group_visibility IN ('PUBLIC', 'PRIVATE')` |
+| `uq_conv_invite_code` | `conversations` | Mã liên kết mời nhóm (`invite_code`) duy nhất trên toàn hệ thống |
+| `chk_cm_role` | `conversation_members` | `role` chỉ nhận `ADMIN` (Trưởng nhóm), `DEPUTY` (Phó nhóm), `MEMBER` (Thành viên) |
+| `chk_gjr_status` | `group_join_requests` | `status` chỉ nhận `PENDING`, `APPROVED`, `REJECTED` |
 | Giới hạn tầng Service | `friend_request_logs` | Tối đa `5` lời mời kết bạn / ngày từ `requester_id` tới `addressee_id` |
-
----
-
-## Luồng dữ liệu chính
-
-```mermaid
-flowchart LR
-    R["Đăng ký (/register)"] -->|POST /api/auth/register<br/>INSERT users| U["Tài khoản & Hồ sơ"]
-    U -->|POST /api/friends/request<br/>Check friend_request_logs <= 5/ngày| B["Chờ xác nhận (PENDING)"]
-    B -->|PUT /api/friends/:id/reject| RJ["Từ chối (Cho phép gửi lại <= 5 lần/ngày)"]
-    RJ -.->|Gửi lại lời mời| B
-    B -->|PUT /api/friends/:id/accept<br/>UPDATE ACCEPTED| C["Đã kết bạn"]
-    C -->|DELETE /api/friends/:userId<br/>DELETE friendships| UF["Hủy kết bạn (Khóa gửi tin 1-1 mới)"]
-    UF -.->|Kết bạn lại| B
-    C -->|POST /api/conversations/private / group| D["Hội thoại 1-1 & Nhóm"]
-    D -->|POST /api/conversations/:id/messages| F["Nhắn tin & STOMP Realtime"]
-    F -->|POST .../messages/delete| DEL["Xóa FOR_ME (hidden_messages) / FOR_EVERYONE"]
-```

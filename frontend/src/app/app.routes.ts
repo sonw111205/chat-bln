@@ -10,5 +10,6 @@ export const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'forgot-password', component: ForgotPasswordComponent },
   { path: 'chat', component: ChatComponent },
+  { path: 'join/:inviteCode', component: ChatComponent },
   { path: '**', redirectTo: 'login' }
 ];

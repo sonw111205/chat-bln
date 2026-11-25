@@ -44,10 +44,15 @@
 - Cho phép gửi lại lời mời sau khi bị từ chối nhưng kiểm soát chống làm phiền với giới hạn **tối đa 5 lời mời/ngày trên mỗi cặp người dùng** thông qua bảng `friend_request_logs`.
 - **Hủy kết bạn (`Unfriend`)**: Đưa hai tài khoản về trạng thái chưa kết bạn, khóa gửi tin nhắn mới trong cuộc trò chuyện 1-1 cho đến khi kết bạn lại, đồng thời giữ nguyên lịch sử hội thoại cũ.
 
-### 4. Trò chuyện Thời gian thực 1-1 & Nhóm (`PRIVATE` & `GROUP`)
+### 4. Trò chuyện Thời gian thực 1-1 & Quản trị Nhóm Nâng cao (`PRIVATE` & `GROUP`)
 - Nhắn tin độ trễ thấp qua **STOMP WebSocket** (`/ws` dùng SockJS cho trình duyệt Web và `/ws-native` dùng Raw WebSocket cho ứng dụng di động).
-- Tạo nhóm trò chuyện từ danh sách bạn bè, phân quyền Quản trị viên (`ADMIN`) và Thành viên (`MEMBER`), xóa/giải tán nhóm từ phía `ADMIN`.
-- Xem danh sách thành viên trong nhóm kèm vai trò, trạng thái trực tuyến và thao tác kết bạn / hủy kết bạn ngay trong hộp thoại thông tin nhóm.
+- **Hệ thống phân quyền 3 cấp trong nhóm**:
+  - **Trưởng nhóm (`ADMIN`)**: Bổ nhiệm / gỡ **Phó nhóm**, **chuyển quyền Trưởng nhóm** cho thành viên khác, chuyển đổi chế độ nhóm **Công khai / Riêng tư**, làm mới link mời, duyệt yêu cầu tham gia và giải tán nhóm.
+  - **Phó nhóm (`DEPUTY`)**: Xác thực (duyệt / từ chối) yêu cầu tham gia nhóm riêng tư và quản lý chia sẻ / làm mới liên kết mời nhóm.
+  - **Thành viên (`MEMBER`)**: Nhắn tin, xem danh sách thành viên và chia sẻ liên kết mời bạn bè.
+- **Hai chế độ nhóm & hai dạng liên kết mời (`/join/:inviteCode`)**:
+  - **Nhóm công khai (`PUBLIC`)**: Người dùng mở liên kết mời có thể bấm tham gia trực tiếp vào cuộc trò chuyện.
+  - **Nhóm riêng tư (`PRIVATE`)**: Người dùng mở liên kết mời sẽ gửi yêu cầu chờ **Trưởng nhóm** hoặc **Phó nhóm** xác thực trước khi được thêm vào nhóm.
 - Theo dõi số tin nhắn chưa đọc và đánh dấu mốc đọc tin nhắn (`last_read_message_id`).
 
 ### 5. Xóa Tin nhắn Linh hoạt & Đa phương tiện
@@ -108,8 +113,8 @@ chat-bln/
 │   │   ├── config/                       # Cấu hình Security, CORS, JWT Filter, WebSocket & Presence Listener
 │   │   ├── controller/                   # Các tầng REST API Controller (Auth, User, Friendship, Conversation, Message, Upload, Health)
 │   │   ├── dto/                          # Các lớp Request / Response DTO & sự kiện WebSocket
-│   │   ├── entity/                       # Thực thể JPA ánh xạ 7 bảng cơ sở dữ liệu
-│   │   ├── enums/                        # Định nghĩa trạng thái (PresenceStatus, FriendshipStatus, ConversationType, MemberRole...)
+│   │   ├── entity/                       # Thực thể JPA ánh xạ 8 bảng cơ sở dữ liệu
+│   │   ├── enums/                        # Định nghĩa trạng thái (PresenceStatus, FriendshipStatus, ConversationType, GroupVisibility...)
 │   │   ├── exception/                    # Xử lý ngoại lệ tập trung (GlobalExceptionHandler)
 │   │   ├── repository/                   # Spring Data JPA Repositories & truy vấn tối ưu
 │   │   └── service/                      # Xử lý nghiệp vụ cốt lõi và phát sự kiện STOMP
@@ -123,10 +128,10 @@ chat-bln/
 │   └── package.json
 ├── database/                             # Thiết kế Cơ sở dữ liệu & Sơ đồ quan hệ thực thể
 │   ├── erd/
-│   │   ├── erd_chat_bln.svg              # Sơ đồ ERD trực quan (Vector SVG) cho toàn bộ 7 bảng
+│   │   ├── erd_chat_bln.svg              # Sơ đồ ERD trực quan (Vector SVG) cho toàn bộ 8 bảng
 │   │   └── README.md                     # Đặc tả chi tiết bảng, khóa ngoại, chỉ mục (Indexes) & ràng buộc
 │   └── scripts/
-│       ├── db.sql                        # Kịch bản khởi tạo toàn bộ 7 bảng chuẩn hóa kèm dữ liệu mẫu
+│       ├── db.sql                        # Kịch bản khởi tạo toàn bộ 8 bảng chuẩn hóa kèm dữ liệu mẫu
 │       └── schema_private_chat.sql       # Kịch bản rút gọn phục vụ kiểm thử chat 1-1
 ├── deploy/
 │   └── nginx/
@@ -138,7 +143,7 @@ chat-bln/
 
 ## Thiết kế Cơ sở dữ liệu & Sơ đồ ERD
 
-Cơ sở dữ liệu `chat_bln` gồm **7 bảng chuẩn hóa**, hỗ trợ đầy đủ tiếng Việt và biểu tượng cảm xúc (`utf8mb4_unicode_ci`). Tài liệu phân tích chi tiết các chỉ mục và ràng buộc được đặt tại [`database/erd/README.md`](./database/erd/README.md).
+Cơ sở dữ liệu `chat_bln` gồm **8 bảng chuẩn hóa**, hỗ trợ đầy đủ tiếng Việt và biểu tượng cảm xúc (`utf8mb4_unicode_ci`). Tài liệu phân tích chi tiết các chỉ mục và ràng buộc được đặt tại [`database/erd/README.md`](./database/erd/README.md).
 
 ![Sơ đồ ERD Chat BLN](./database/erd/erd_chat_bln.svg)
 
@@ -147,10 +152,11 @@ Cơ sở dữ liệu `chat_bln` gồm **7 bảng chuẩn hóa**, hỗ trợ đ�
 | 1 | `users` | Lưu thông tin tài khoản, mật khẩu `BCrypt`, hồ sơ cá nhân và trạng thái hiện diện (`is_online`, `presence_status`, `last_seen`). |
 | 2 | `friendships` | Quản lý trạng thái quan hệ bạn bè (`PENDING`, `ACCEPTED`, `REJECTED`); xóa bản ghi khi hủy kết bạn để cho phép kết bạn lại. |
 | 3 | `friend_request_logs` | Nhật ký các lượt gửi lời mời kết bạn theo thời gian thực để giới hạn **tối đa 5 lời mời/ngày/cặp người dùng**. |
-| 4 | `conversations` | Định danh phòng trò chuyện cá nhân (`PRIVATE`) hoặc nhóm nhiều thành viên (`GROUP`). |
-| 5 | `conversation_members` | Liên kết thành viên vào cuộc trò chuyện kèm vai trò (`ADMIN` / `MEMBER`) và con trỏ `last_read_message_id`. |
+| 4 | `conversations` | Định danh phòng trò chuyện cá nhân (`PRIVATE`) hoặc nhóm (`GROUP`), kèm chế độ nhóm (`PUBLIC` / `PRIVATE`) và mã link mời `invite_code`. |
+| 5 | `conversation_members` | Liên kết thành viên vào cuộc trò chuyện kèm vai trò **Trưởng nhóm (`ADMIN`)**, **Phó nhóm (`DEPUTY`)**, **Thành viên (`MEMBER`)** và `last_read_message_id`. |
 | 6 | `messages` | Lưu nội dung tin nhắn văn bản và siêu dữ liệu tệp đính kèm (`IMAGE`, `VIDEO`, `FILE`, `LINK`). |
 | 7 | `hidden_messages` | Đánh dấu các tin nhắn mà từng người dùng chọn **Xóa ở phía tôi (`FOR_ME`)**. |
+| 8 | `group_join_requests` | Lưu yêu cầu xin vào nhóm riêng tư qua link mời (`PENDING`, `APPROVED`, `REJECTED`), được xác thực bởi `ADMIN` hoặc `DEPUTY`. |
 
 ---
 
@@ -183,9 +189,18 @@ Tất cả các đường dẫn nghiệp vụ (trừ `/api/auth/**`, `/api/healt
 | | `DELETE /api/friends/{targetUserId}` | Hủy kết bạn với người dùng chỉ định |
 | **Conversations** | `GET /api/conversations` | Lấy danh sách toàn bộ hội thoại 1-1 và nhóm của người dùng |
 | | `POST /api/conversations/private` | Mở hoặc khởi tạo cuộc trò chuyện 1-1 với bạn bè |
-| | `POST /api/conversations/group` | Tạo nhóm trò chuyện mới (`ADMIN` mặc định là người tạo) |
-| | `GET /api/conversations/{id}/members` | Xem danh sách thành viên nhóm kèm trạng thái kết bạn & trực tuyến |
-| | `DELETE /api/conversations/{id}` | Xóa cuộc trò chuyện nhóm (yêu cầu quyền `ADMIN`) |
+| | `POST /api/conversations/group` | Tạo nhóm trò chuyện mới (`PUBLIC` hoặc `PRIVATE`, người tạo là `ADMIN`) |
+| | `GET /api/conversations/{id}/members` | Xem danh sách thành viên nhóm kèm vai trò (`ADMIN`, `DEPUTY`, `MEMBER`) |
+| | `PUT /api/conversations/{id}/visibility` | Đổi chế độ nhóm Công khai / Riêng tư (yêu cầu `ADMIN`) |
+| | `POST /api/conversations/{id}/invite-code/regenerate` | Làm mới liên kết mời tham gia nhóm (`ADMIN` hoặc `DEPUTY`) |
+| | `PUT /api/conversations/{id}/members/{uid}/role` | Bổ nhiệm hoặc gỡ vai trò Phó nhóm (`DEPUTY` / `MEMBER`, yêu cầu `ADMIN`) |
+| | `PUT /api/conversations/{id}/leader` | Chuyển quyền Trưởng nhóm cho thành viên khác (yêu cầu `ADMIN`) |
+| | `GET /api/conversations/invite/{inviteCode}` | Xem trước thông tin nhóm từ liên kết / mã mời |
+| | `POST /api/conversations/join/{inviteCode}` | Tham gia ngay (nhóm `PUBLIC`) hoặc gửi yêu cầu duyệt (nhóm `PRIVATE`) |
+| | `GET /api/conversations/{id}/join-requests` | Danh sách yêu cầu tham gia nhóm riêng đang chờ (`ADMIN` / `DEPUTY`) |
+| | `PUT /api/conversations/{id}/join-requests/{reqId}/approve` | Phê duyệt yêu cầu tham gia nhóm riêng (`ADMIN` / `DEPUTY`) |
+| | `PUT /api/conversations/{id}/join-requests/{reqId}/reject` | Từ chối yêu cầu tham gia nhóm riêng (`ADMIN` / `DEPUTY`) |
+| | `DELETE /api/conversations/{id}` | Giải tán nhóm (`ADMIN`) hoặc rời khỏi nhóm (`DEPUTY` / `MEMBER`) |
 | **Messages** | `GET /api/conversations/{id}/messages` | Tải lịch sử tin nhắn (tự động lọc các tin đã ẩn `FOR_ME`) |
 | | `POST /api/conversations/{id}/messages` | Gửi tin nhắn văn bản hoặc đính kèm phương tiện |
 | | `POST /api/conversations/{id}/messages/delete` | Xóa một hoặc nhiều tin nhắn (`FOR_ME` / `FOR_EVERYONE`) |
@@ -216,7 +231,7 @@ Tất cả các đường dẫn nghiệp vụ (trừ `/api/auth/**`, `/api/healt
 
 ### Bước 1: Khởi tạo Cơ sở dữ liệu
 
-Chạy kịch bản SQL chính để tạo database `chat_bln`, toàn bộ 7 bảng và nạp dữ liệu mẫu:
+Chạy kịch bản SQL chính để tạo database `chat_bln`, toàn bộ 8 bảng và nạp dữ liệu mẫu:
 
 ```bash
 mysql -u root -p < database/scripts/db.sql

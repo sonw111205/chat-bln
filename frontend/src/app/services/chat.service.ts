@@ -8,7 +8,11 @@ import {
   DeleteMessagesResponse,
   FriendResponse,
   FriendshipResponse,
+  GroupInvitePreviewResponse,
+  GroupJoinRequestDto,
   GroupMemberDto,
+  GroupVisibilityType,
+  JoinGroupResponse,
   MessageDeleteMode,
   MessageDto,
   MessageHistoryResponse,
@@ -49,11 +53,89 @@ export class ChatService {
     });
   }
 
-  createGroupConversation(name: string, memberIds: number[]): Observable<ConversationResponse> {
+  createGroupConversation(
+    name: string,
+    memberIds: number[],
+    groupVisibility: GroupVisibilityType = 'PUBLIC'
+  ): Observable<ConversationResponse> {
     return this.http.post<ConversationResponse>(`${environment.apiUrl}/conversations/group`, {
       name,
-      memberIds
+      memberIds,
+      groupVisibility
     });
+  }
+
+  updateGroupVisibility(
+    conversationId: number,
+    groupVisibility: GroupVisibilityType
+  ): Observable<ConversationResponse> {
+    return this.http.put<ConversationResponse>(
+      `${environment.apiUrl}/conversations/${conversationId}/visibility`,
+      { groupVisibility }
+    );
+  }
+
+  regenerateInviteCode(
+    conversationId: number
+  ): Observable<{ conversationId: number; inviteCode: string; groupVisibility: string }> {
+    return this.http.post<{ conversationId: number; inviteCode: string; groupVisibility: string }>(
+      `${environment.apiUrl}/conversations/${conversationId}/invite-code/regenerate`,
+      {}
+    );
+  }
+
+  updateGroupMemberRole(
+    conversationId: number,
+    targetUserId: number,
+    role: 'DEPUTY' | 'MEMBER'
+  ): Observable<GroupMemberDto[]> {
+    return this.http.put<GroupMemberDto[]>(
+      `${environment.apiUrl}/conversations/${conversationId}/members/${targetUserId}/role`,
+      { role }
+    );
+  }
+
+  transferGroupLeadership(
+    conversationId: number,
+    newLeaderUserId: number
+  ): Observable<GroupMemberDto[]> {
+    return this.http.put<GroupMemberDto[]>(
+      `${environment.apiUrl}/conversations/${conversationId}/leader`,
+      { newLeaderUserId }
+    );
+  }
+
+  getGroupInvitePreview(inviteCode: string): Observable<GroupInvitePreviewResponse> {
+    return this.http.get<GroupInvitePreviewResponse>(
+      `${environment.apiUrl}/conversations/invite/${encodeURIComponent(inviteCode)}`
+    );
+  }
+
+  joinGroupByInviteCode(inviteCode: string): Observable<JoinGroupResponse> {
+    return this.http.post<JoinGroupResponse>(
+      `${environment.apiUrl}/conversations/join/${encodeURIComponent(inviteCode)}`,
+      {}
+    );
+  }
+
+  getPendingGroupJoinRequests(conversationId: number): Observable<GroupJoinRequestDto[]> {
+    return this.http.get<GroupJoinRequestDto[]>(
+      `${environment.apiUrl}/conversations/${conversationId}/join-requests`
+    );
+  }
+
+  approveGroupJoinRequest(conversationId: number, requestId: number): Observable<GroupJoinRequestDto> {
+    return this.http.put<GroupJoinRequestDto>(
+      `${environment.apiUrl}/conversations/${conversationId}/join-requests/${requestId}/approve`,
+      {}
+    );
+  }
+
+  rejectGroupJoinRequest(conversationId: number, requestId: number): Observable<GroupJoinRequestDto> {
+    return this.http.put<GroupJoinRequestDto>(
+      `${environment.apiUrl}/conversations/${conversationId}/join-requests/${requestId}/reject`,
+      {}
+    );
   }
 
   deleteConversation(conversationId: number): Observable<{ deleted: boolean; conversationId: number }> {

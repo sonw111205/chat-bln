@@ -88,6 +88,9 @@
             [attr.aria-label]="isDarkMode ? 'Giao diện Sáng' : 'Giao diện Tối'">
             <i class="bi" [class.bi-sun-fill]="isDarkMode" [class.bi-moon-stars-fill]="!isDarkMode"></i>
           </button>
+          <button type="button" class="sys-icon-btn" title="Tham gia nhóm bằng link / mã mời" (click)="openJoinGroupModalWithCode('')">
+            <i class="bi bi-link-45deg"></i>
+          </button>
           <button type="button" class="sys-icon-btn" title="Thêm bạn bè" (click)="openAddFriendModal()">
             <i class="bi bi-person-plus"></i>
           </button>
@@ -138,8 +141,12 @@
           <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
             <div class="d-flex align-items-center gap-1 min-w-0">
               <i *ngIf="chat.isPinned" class="bi bi-pin-angle-fill accent-icon small flex-shrink-0"></i>
+              <i *ngIf="chat.isGroup && chat.groupVisibility === 'PRIVATE'" class="bi bi-shield-lock muted-icon small flex-shrink-0" title="Nhóm riêng tư"></i>
               <span class="cell-title text-truncate">{{ chat.name }}</span>
               <span *ngIf="chat.targetUsername" class="cell-handle flex-shrink-0">&#64;{{ chat.targetUsername }}</span>
+              <span *ngIf="chat.isGroup && (chat.pendingJoinRequestCount || 0) > 0" class="pending-join-pill tabular-nums flex-shrink-0" title="Yêu cầu tham gia chờ duyệt">
+                {{ chat.pendingJoinRequestCount }} chờ duyệt
+              </span>
               <i *ngIf="chat.isMuted" class="bi bi-bell-slash-fill muted-icon small flex-shrink-0"></i>
             </div>
             <span class="cell-time tabular-nums flex-shrink-0">
@@ -343,8 +350,11 @@
           <button type="button" class="sys-icon-btn" [class.active]="showInChatSearch" title="Tìm tin nhắn" (click)="toggleInChatSearch()">
             <i class="bi bi-search"></i>
           </button>
-          <button type="button" class="sys-icon-btn" [class.active]="showFriendDetails" title="Thông tin hội thoại" (click)="toggleFriendDetails()">
+          <button type="button" class="sys-icon-btn position-relative" [class.active]="showFriendDetails" title="Thông tin hội thoại" (click)="toggleFriendDetails()">
             <i class="bi bi-info-circle"></i>
+            <span *ngIf="activeChat.isGroup && (activeChat.pendingJoinRequestCount || 0) > 0" class="info-pending-dot tabular-nums">
+              {{ activeChat.pendingJoinRequestCount }}
+            </span>
           </button>
         </div>
       </header>
@@ -477,7 +487,13 @@
               <!-- Nội dung văn bản & tự nhận diện Link -->
               <div *ngIf="!message.imageUrl && !message.videoUrl && !message.file" class="msg-text-body">
                 <ng-container *ngFor="let seg of parseMessageSegments(message.text)">
-                  <a *ngIf="seg.isLink" [href]="seg.href" target="_blank" rel="noopener noreferrer" class="msg-inline-link">{{ seg.content }}</a>
+                  <a
+                    *ngIf="seg.isLink"
+                    [href]="seg.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="msg-inline-link"
+                    (click)="handleMessageLinkClick(seg.href, $event)">{{ seg.content }}</a>
                   <span *ngIf="!seg.isLink">{{ seg.content }}</span>
                 </ng-container>
               </div>
@@ -488,7 +504,8 @@
                 [href]="message.linkUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="msg-link-card">
+                class="msg-link-card"
+                (click)="handleMessageLinkClick(message.linkUrl, $event)">
                 <span class="msg-link-badge"><i class="bi bi-globe2"></i></span>
                 <span class="min-w-0 flex-grow-1">
                   <span class="msg-link-domain text-truncate d-block">{{ message.linkHost || message.linkUrl }}</span>
@@ -654,9 +671,15 @@
         </div>
         <h3 class="inspector-name">{{ activeChat.name }}</h3>
         <div *ngIf="activeChat.targetUsername" class="cell-handle mb-2">&#64;{{ activeChat.targetUsername }}</div>
-        <span class="presence-chip" [class.online]="activeChat.online">
-          {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
-        </span>
+        <div class="d-flex align-items-center justify-content-center flex-wrap gap-1 mb-1">
+          <span class="presence-chip" [class.online]="activeChat.online && !activeChat.isGroup">
+            {{ activeChat.statusText || (activeChat.online ? 'Đang hoạt động' : 'Ngoại tuyến') }}
+          </span>
+          <span *ngIf="activeChat.isGroup" class="group-vis-chip" [class.private]="activeChat.groupVisibility === 'PRIVATE'">
+            <i class="bi me-1" [ngClass]="activeChat.groupVisibility === 'PRIVATE' ? 'bi-shield-lock-fill' : 'bi-globe2'"></i>
+            {{ activeChat.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}
+          </span>
+        </div>
 
         <div class="inspector-quick-row">
           <button type="button" class="quick-circle-btn" [class.active]="activeChat.isMuted" (click)="toggleMuteChat()">
@@ -667,17 +690,114 @@
             <i class="bi" [class.bi-pin-angle-fill]="activeChat.isPinned" [class.bi-pin-angle]="!activeChat.isPinned"></i>
             <span>{{ activeChat.isPinned ? 'Đã ghim' : 'Ghim' }}</span>
           </button>
-          <button type="button" class="quick-circle-btn" (click)="openCreateGroupModal()">
+          <button *ngIf="activeChat.isGroup && activeChat.inviteCode" type="button" class="quick-circle-btn" (click)="copyGroupShareLink(activeChat)">
+            <i class="bi bi-link-45deg"></i>
+            <span>Sao chép link</span>
+          </button>
+          <button *ngIf="!activeChat.isGroup" type="button" class="quick-circle-btn" (click)="openCreateGroupModal()">
             <i class="bi bi-people"></i>
             <span>Tạo nhóm</span>
           </button>
         </div>
       </div>
 
+      <!-- Liên kết mời nhóm & Chế độ nhóm Công khai / Riêng tư -->
+      <div class="inset-card" *ngIf="activeChat.isGroup">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="small fw-bold">Liên kết mời &amp; Chế độ nhóm</span>
+          <span class="member-role-badge" [ngClass]="groupRoleBadgeClass(activeChat.currentUserRole)">
+            {{ formatGroupRoleLabel(activeChat.currentUserRole) }}
+          </span>
+        </div>
+
+        <div *ngIf="isActiveGroupLeader(activeChat)" class="group-vis-segment mb-2">
+          <button
+            type="button"
+            class="vis-seg-btn"
+            [class.active]="activeChat.groupVisibility !== 'PRIVATE'"
+            [disabled]="isUpdatingGroupSettings"
+            (click)="changeActiveGroupVisibility('PUBLIC')">
+            <i class="bi bi-globe2"></i>
+            <span>Công khai</span>
+          </button>
+          <button
+            type="button"
+            class="vis-seg-btn"
+            [class.active]="activeChat.groupVisibility === 'PRIVATE'"
+            [disabled]="isUpdatingGroupSettings"
+            (click)="changeActiveGroupVisibility('PRIVATE')">
+            <i class="bi bi-shield-lock"></i>
+            <span>Riêng tư</span>
+          </button>
+        </div>
+
+        <p class="extra-small muted-text mb-2">
+          {{ activeChat.groupVisibility === 'PRIVATE'
+            ? 'Nhóm riêng tư: người mở liên kết cần Trưởng nhóm hoặc Phó nhóm xác thực trước khi vào nhóm.'
+            : 'Nhóm công khai: người mở liên kết có thể bấm tham gia trực tiếp.' }}
+        </p>
+
+        <div *ngIf="activeChat.inviteCode" class="invite-link-box">
+          <span class="invite-link-text text-truncate">{{ getGroupShareUrl(activeChat) }}</span>
+          <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <button type="button" class="sys-icon-btn sm" title="Sao chép liên kết nhóm" (click)="copyGroupShareLink(activeChat)">
+              <i class="bi bi-copy"></i>
+            </button>
+            <button
+              *ngIf="canModerateActiveGroup(activeChat)"
+              type="button"
+              class="sys-icon-btn sm"
+              title="Tạo mới liên kết mời"
+              [disabled]="isUpdatingGroupSettings"
+              (click)="regenerateActiveGroupInviteLink()">
+              <i class="bi bi-arrow-repeat"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phê duyệt yêu cầu tham gia nhóm riêng tư (Trưởng nhóm & Phó nhóm) -->
+      <div
+        class="inset-card"
+        *ngIf="activeChat.isGroup && canModerateActiveGroup(activeChat) && (activeChat.groupVisibility === 'PRIVATE' || (activeChat.pendingJoinRequests || []).length > 0)">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="small fw-bold">
+            Yêu cầu tham gia ({{ (activeChat.pendingJoinRequests || []).length }})
+          </span>
+          <button type="button" class="sys-icon-btn sm" title="Làm mới yêu cầu" (click)="loadPendingJoinRequestsForGroup(activeChat)">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+
+        <div *ngIf="!(activeChat.pendingJoinRequests || []).length" class="extra-small muted-text">
+          Chưa có yêu cầu tham gia nào đang chờ xác thực.
+        </div>
+
+        <div *ngIf="(activeChat.pendingJoinRequests || []).length > 0" class="d-flex flex-column gap-2">
+          <div *ngFor="let req of activeChat.pendingJoinRequests" class="join-req-item">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <img [src]="resolveAvatarUrl(req.avatarUrl)" [alt]="req.fullName || req.username" class="cell-avatar-sm flex-shrink-0">
+              <div class="min-w-0 flex-grow-1">
+                <div class="small fw-semibold text-truncate">{{ req.fullName || req.username }}</div>
+                <div class="cell-handle text-truncate">&#64;{{ req.username }}</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="sys-pill-btn primary sm flex-grow-1" (click)="approveJoinRequestItem(req)">
+                Duyệt vào nhóm
+              </button>
+              <button type="button" class="sys-pill-btn secondary sm flex-grow-1" (click)="rejectJoinRequestItem(req)">
+                Từ chối
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Danh sách thành viên nhóm trò chuyện -->
       <div class="inset-card" *ngIf="activeChat.isGroup">
         <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="section-caption">Thành viên nhóm ({{ (activeChat.groupMembers || []).length || activeChat.memberCount || 0 }})</span>
+          <span class="small fw-bold">Thành viên nhóm ({{ (activeChat.groupMembers || []).length || activeChat.memberCount || 0 }})</span>
           <button type="button" class="sys-icon-btn sm" title="Làm mới danh sách" (click)="loadGroupMembers(activeChat)">
             <i class="bi bi-arrow-clockwise"></i>
           </button>
@@ -701,20 +821,37 @@
               </div>
               <div class="d-flex align-items-center gap-1 flex-wrap">
                 <span class="cell-handle text-truncate">&#64;{{ member.username }}</span>
-                <span class="member-role-badge" [class.admin]="(member.role || '').toUpperCase() === 'ADMIN'">
-                  {{ (member.role || '').toUpperCase() === 'ADMIN' ? 'Quản trị viên' : 'Thành viên' }}
+                <span class="member-role-badge" [ngClass]="groupRoleBadgeClass(member.role)">
+                  {{ formatGroupRoleLabel(member.role) }}
                 </span>
               </div>
             </div>
 
-            <button
-              *ngIf="!isCurrentUserMember(member)"
-              type="button"
-              class="sys-icon-btn sm flex-shrink-0"
-              [title]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng' : 'Gửi lời mời kết bạn'"
-              (click)="interactWithGroupMember(member)">
-              <i class="bi" [ngClass]="isMemberAlreadyFriend(member.id) ? 'bi-chat-dots' : 'bi-person-plus'"></i>
-            </button>
+            <div *ngIf="!isCurrentUserMember(member)" class="d-flex align-items-center gap-1 flex-shrink-0">
+              <button
+                *ngIf="isActiveGroupLeader(activeChat)"
+                type="button"
+                class="sys-icon-btn sm"
+                [title]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'Gỡ vai trò Phó nhóm' : 'Bổ nhiệm làm Phó nhóm'"
+                (click)="toggleDeputyRoleForMember(member)">
+                <i class="bi" [ngClass]="(member.role || '').toUpperCase() === 'DEPUTY' ? 'bi-shield-minus' : 'bi-shield-plus'"></i>
+              </button>
+              <button
+                *ngIf="isActiveGroupLeader(activeChat)"
+                type="button"
+                class="sys-icon-btn sm"
+                title="Chuyển quyền Trưởng nhóm"
+                (click)="transferLeadershipToMember(member)">
+                <i class="bi bi-award"></i>
+              </button>
+              <button
+                type="button"
+                class="sys-icon-btn sm"
+                [title]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng' : 'Gửi lời mời kết bạn'"
+                (click)="interactWithGroupMember(member)">
+                <i class="bi" [ngClass]="isMemberAlreadyFriend(member.id) ? 'bi-chat-dots' : 'bi-person-plus'"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -801,10 +938,10 @@
           <span>Kết bạn lại</span>
         </button>
         <button type="button" class="destructive-row" (click)="clearChatHistory()">
-          <i class="bi bi-trash3"></i>
-          <span>Xóa lịch sử trò chuyện</span>
+          <i class="bi" [ngClass]="activeChat.isGroup && !isActiveGroupLeader(activeChat) ? 'bi-box-arrow-right' : 'bi-trash3'"></i>
+          <span>{{ activeChat.isGroup ? (isActiveGroupLeader(activeChat) ? 'Giải tán nhóm trò chuyện' : 'Rời khỏi nhóm') : 'Xóa lịch sử trò chuyện' }}</span>
         </button>
-        <button type="button" class="destructive-row" (click)="toggleBlockChat()">
+        <button *ngIf="!activeChat.isGroup" type="button" class="destructive-row" (click)="toggleBlockChat()">
           <i class="bi bi-slash-circle"></i>
           <span>{{ activeChat.isBlocked ? 'Bỏ chặn người dùng' : 'Chặn người dùng' }}</span>
         </button>
@@ -973,11 +1110,16 @@
       <button type="button" class="sheet-nav-btn done" (click)="closeComposeModal()">Đóng</button>
     </header>
     <div class="sys-sheet-body">
-      <!-- Quick Actions: Tạo nhóm & Thêm bạn bè -->
+      <!-- Quick Actions: Tạo nhóm, Tham gia qua link & Thêm bạn bè -->
       <div class="inset-card p-0 overflow-hidden">
         <button type="button" class="compose-action-row" (click)="openCreateGroupFromCompose()">
           <span class="compose-action-icon"><i class="bi bi-people-fill"></i></span>
           <span class="compose-action-text">Tạo nhóm trò chuyện mới</span>
+          <i class="bi bi-chevron-right muted-icon"></i>
+        </button>
+        <button type="button" class="compose-action-row" (click)="openJoinGroupFromCompose()">
+          <span class="compose-action-icon"><i class="bi bi-link-45deg"></i></span>
+          <span class="compose-action-text">Tham gia nhóm bằng liên kết / mã mời</span>
           <i class="bi bi-chevron-right muted-icon"></i>
         </button>
         <button type="button" class="compose-action-row" (click)="openAddFriendFromCompose()">
@@ -1023,18 +1165,48 @@
     <header class="sys-sheet-header">
       <button type="button" class="sheet-nav-btn" (click)="closeCreateGroupModal()">Hủy</button>
       <h2 class="sys-sheet-title">Tạo nhóm mới</h2>
-      <button type="button" class="sheet-nav-btn done" [disabled]="!groupNameInput.trim() || selectedGroupMemberIds.length === 0 || isCreatingGroup" (click)="createGroupChat()">
+      <button type="button" class="sheet-nav-btn done" [disabled]="!groupNameInput.trim() || isCreatingGroup" (click)="createGroupChat()">
         {{ isCreatingGroup ? '...' : 'Tạo' }}
       </button>
     </header>
     <div class="sys-sheet-body">
-      <div class="mb-2">
+      <div class="mb-1">
         <label class="sys-field-label">Tên nhóm trò chuyện</label>
         <input type="text" class="sys-input no-icon" [(ngModel)]="groupNameInput" placeholder="Ví dụ: Nhóm Đồ Án Web...">
       </div>
-      <div class="section-caption mb-1">Chọn thành viên từ danh bạ ({{ selectedGroupMemberIds.length }})</div>
+
+      <div class="mb-1">
+        <label class="sys-field-label">Loại nhóm &amp; Quyền tham gia qua link</label>
+        <div class="group-vis-choice-grid">
+          <button
+            type="button"
+            class="group-vis-option"
+            [class.active]="groupVisibilityInput === 'PUBLIC'"
+            (click)="groupVisibilityInput = 'PUBLIC'">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <i class="bi bi-globe2"></i>
+              <span class="fw-semibold small">Nhóm công khai</span>
+            </div>
+            <span class="extra-small muted-text">Mở liên kết mời là bấm tham gia ngay</span>
+          </button>
+
+          <button
+            type="button"
+            class="group-vis-option"
+            [class.active]="groupVisibilityInput === 'PRIVATE'"
+            (click)="groupVisibilityInput = 'PRIVATE'">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <i class="bi bi-shield-lock"></i>
+              <span class="fw-semibold small">Nhóm riêng tư</span>
+            </div>
+            <span class="extra-small muted-text">Cần Trưởng nhóm hoặc Phó nhóm duyệt</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="small fw-semibold">Chọn thành viên ban đầu ({{ selectedGroupMemberIds.length }})</div>
       <div *ngIf="contacts.length === 0" class="small muted-text py-2">
-        Danh bạ chưa có bạn bè. Bạn cần kết bạn trước khi thêm vào nhóm.
+        Danh bạ chưa có bạn bè. Bạn vẫn có thể tạo nhóm trước rồi chia sẻ liên kết mời sau.
       </div>
       <div class="inset-card p-0 overflow-hidden" *ngIf="contacts.length > 0">
         <label *ngFor="let contact of contacts" class="inset-row cursor-pointer m-0">
@@ -1190,6 +1362,94 @@
         <div *ngIf="!canDeletePendingForEveryone && activeChat?.isGroup" class="extra-small muted-text px-1 mt-1">
           Trong nhóm trò chuyện, bạn chỉ thu hồi với mọi người được các tin nhắn do chính mình gửi (Quản trị viên nhóm thu hồi được mọi tin nhắn).
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET / MODAL: THAM GIA NHÓM BẰNG LIÊN KẾT HOẶC MÃ MỜI -->
+<div *ngIf="showJoinGroupModal" class="sys-sheet-scrim" (click)="closeJoinGroupModal()">
+  <div class="sys-sheet-dialog compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="sheet-grabber d-md-none"></div>
+    <header class="sys-sheet-header">
+      <span class="sheet-nav-spacer"></span>
+      <h2 class="sys-sheet-title">Tham gia nhóm</h2>
+      <button type="button" class="sheet-nav-btn done" (click)="closeJoinGroupModal()">Đóng</button>
+    </header>
+    <div class="sys-sheet-body">
+      <form (ngSubmit)="previewGroupInvite()" class="d-flex gap-2">
+        <input
+          type="text"
+          class="sys-input no-icon flex-grow-1"
+          name="joinInviteInput"
+          [(ngModel)]="joinInviteInput"
+          placeholder="Dán link .../join/grp_... hoặc mã mời">
+        <button type="submit" class="sys-pill-btn secondary px-3 flex-shrink-0" [disabled]="!joinInviteInput.trim() || isLoadingJoinPreview">
+          {{ isLoadingJoinPreview ? '...' : 'Kiểm tra' }}
+        </button>
+      </form>
+
+      <div *ngIf="isLoadingJoinPreview" class="text-center py-3 small muted-text">
+        Đang kiểm tra thông tin nhóm...
+      </div>
+
+      <div
+        *ngIf="joinGroupFeedback"
+        class="sys-banner"
+        [class.sys-banner-info]="!joinGroupIsError"
+        [class.sys-banner-danger]="joinGroupIsError">
+        <i class="bi" [ngClass]="joinGroupIsError ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill'"></i>
+        <span>{{ joinGroupFeedback }}</span>
+      </div>
+
+      <div *ngIf="joinInvitePreview" class="inset-card join-preview-card">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <img src="/avatars/avatar-purple.svg" [alt]="joinInvitePreview.name" class="cell-avatar flex-shrink-0">
+          <div class="min-w-0 flex-grow-1">
+            <h3 class="inspector-name text-truncate mb-1">{{ joinInvitePreview.name }}</h3>
+            <div class="d-flex align-items-center flex-wrap gap-1">
+              <span class="group-vis-chip" [class.private]="joinInvitePreview.groupVisibility === 'PRIVATE'">
+                <i class="bi me-1" [ngClass]="joinInvitePreview.groupVisibility === 'PRIVATE' ? 'bi-shield-lock-fill' : 'bi-globe2'"></i>
+                {{ joinInvitePreview.groupVisibility === 'PRIVATE' ? 'Nhóm riêng tư' : 'Nhóm công khai' }}
+              </span>
+              <span class="presence-chip tabular-nums">{{ joinInvitePreview.memberCount }} thành viên</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="small muted-text mb-3">
+          {{ joinInvitePreview.groupVisibility === 'PRIVATE'
+            ? 'Đây là nhóm riêng tư. Yêu cầu tham gia của bạn sẽ được gửi tới Trưởng nhóm hoặc Phó nhóm xác thực trước khi vào phòng trò chuyện.'
+            : 'Đây là nhóm công khai. Bạn có thể tham gia ngay lập tức vào cuộc trò chuyện.' }}
+        </p>
+
+        <button
+          *ngIf="joinInvitePreview.alreadyMember"
+          type="button"
+          class="sys-pill-btn primary w-100"
+          (click)="submitJoinGroupFromModal()">
+          <i class="bi bi-chat-dots me-2"></i>Mở cuộc trò chuyện nhóm
+        </button>
+
+        <button
+          *ngIf="!joinInvitePreview.alreadyMember && joinInvitePreview.joinStatus === 'PENDING'"
+          type="button"
+          class="sys-pill-btn secondary w-100"
+          disabled>
+          <i class="bi bi-hourglass-split me-2"></i>Đang chờ Trưởng / Phó nhóm phê duyệt
+        </button>
+
+        <button
+          *ngIf="!joinInvitePreview.alreadyMember && joinInvitePreview.joinStatus !== 'PENDING'"
+          type="button"
+          class="sys-pill-btn primary w-100"
+          [disabled]="isSubmittingJoinGroup"
+          (click)="submitJoinGroupFromModal()">
+          <i class="bi me-2" [ngClass]="joinInvitePreview.groupVisibility === 'PRIVATE' ? 'bi-send-check' : 'bi-person-check-fill'"></i>
+          {{ isSubmittingJoinGroup
+            ? 'Đang xử lý...'
+            : (joinInvitePreview.groupVisibility === 'PRIVATE' ? 'Gửi yêu cầu tham gia' : 'Tham gia nhóm ngay') }}
+        </button>
       </div>
     </div>
   </div>

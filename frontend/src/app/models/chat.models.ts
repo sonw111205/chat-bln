@@ -8,6 +8,9 @@ export interface AuthResponse {
 
 export type PresenceStatusType = 'ONLINE' | 'IDLE' | 'SLEEP' | 'DND' | 'OFFLINE';
 
+export type GroupVisibilityType = 'PUBLIC' | 'PRIVATE';
+export type GroupRoleType = 'ADMIN' | 'DEPUTY' | 'MEMBER';
+
 export interface UserProfileResponse {
   id: number;
   username: string;
@@ -80,6 +83,8 @@ export interface ConversationResponse {
   id: number;
   name?: string;
   type: 'PRIVATE' | 'GROUP';
+  groupVisibility?: GroupVisibilityType | string;
+  inviteCode?: string;
   createdById?: number;
   createdAt: string;
 }
@@ -89,11 +94,40 @@ export interface GroupMemberDto {
   username: string;
   fullName?: string;
   avatarUrl?: string;
-  role: 'ADMIN' | 'MEMBER' | string;
+  role: GroupRoleType | string;
   isOnline?: boolean;
   presenceStatus?: PresenceStatusType | string;
   lastSeen?: string;
   joinedAt?: string;
+}
+
+export interface GroupInvitePreviewResponse {
+  conversationId: number;
+  name: string;
+  groupVisibility: GroupVisibilityType | string;
+  inviteCode: string;
+  memberCount: number;
+  alreadyMember: boolean;
+  joinStatus: 'MEMBER' | 'PENDING' | 'NONE' | string;
+}
+
+export interface JoinGroupResponse {
+  conversationId: number;
+  name: string;
+  groupVisibility: GroupVisibilityType | string;
+  status: 'JOINED' | 'ALREADY_MEMBER' | 'PENDING_APPROVAL' | string;
+  message: string;
+}
+
+export interface GroupJoinRequestDto {
+  id: number;
+  conversationId: number;
+  userId: number;
+  username: string;
+  fullName?: string;
+  avatarUrl?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  createdAt: string;
 }
 
 export interface FriendshipEventDto {
@@ -106,6 +140,9 @@ export interface ConversationItemResponse {
   id: number;
   name?: string;
   type: 'PRIVATE' | 'GROUP';
+  groupVisibility?: GroupVisibilityType | string;
+  inviteCode?: string;
+  pendingJoinRequestCount?: number;
   avatarUrl?: string;
   isOnline?: boolean;
   presenceStatus?: PresenceStatusType | string;
@@ -121,7 +158,7 @@ export interface ConversationItemResponse {
   lastMessageSenderName?: string;
   lastMessageSenderUsername?: string;
   lastMessageTime?: string;
-  currentUserRole?: 'ADMIN' | 'MEMBER' | string;
+  currentUserRole?: GroupRoleType | string;
   memberCount?: number;
   members?: GroupMemberDto[];
   isFriend?: boolean;

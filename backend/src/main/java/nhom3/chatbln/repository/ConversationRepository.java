@@ -32,6 +32,10 @@ public interface ConversationRepository
             @Param("userId2") Long userId2
     );
 
+    Optional<Conversation> findByInviteCode(String inviteCode);
+
+    boolean existsByInviteCode(String inviteCode);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM Conversation c WHERE c.id = :convId")
     void deleteConversationById(@Param("convId") Long conversationId);

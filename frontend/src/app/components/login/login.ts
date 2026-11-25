@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { ChatService } from '../../services/chat.service';
+import { GroupInvitePreviewResponse } from '../../models/chat.models';
 
 @Component({
   selector: 'app-login',
@@ -21,16 +23,18 @@ export class LoginComponent implements OnInit {
   successMessage: string = '';
   isSubmitting: boolean = false;
   showPassword: boolean = false;
+  pendingJoinCode: string = '';
+  invitePreview: GroupInvitePreviewResponse | null = null;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
     private authService: AuthService,
+    private chatService: ChatService,
     private cdr: ChangeDetectorRef
   ) { }
 
   ngOnInit() {
-    // Kiểm tra các thông báo chuyển tiếp qua queryParams
     this.route.queryParams.subscribe(params => {
       if (params['registered'] === 'success') {
         this.successMessage = 'Đăng ký tài khoản thành công! Vui lòng đăng nhập.';
@@ -43,6 +47,23 @@ export class LoginComponent implements OnInit {
           this.loginData.usernameOrEmail = params['email'];
         }
       }
+
+      const joinCode = params['join'] || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('chat_bln_pending_join_code') || '' : '');
+      if (joinCode && joinCode !== this.pendingJoinCode) {
+        this.pendingJoinCode = joinCode;
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('chat_bln_pending_join_code', joinCode);
+        }
+        this.chatService.getGroupInvitePreview(joinCode).subscribe({
+          next: preview => {
+            this.invitePreview = preview;
+            this.cdr.detectChanges();
+          },
+          error: () => {
+            this.invitePreview = null;
+          }
+        });
+      }
     });
   }
 
@@ -51,7 +72,6 @@ export class LoginComponent implements OnInit {
 
     const { usernameOrEmail, password } = this.loginData;
 
-    // 1. Validate dữ liệu đầu vào
     if (!usernameOrEmail.trim() || !password) {
       this.errorMessage = 'Vui lòng điền đầy đủ tên tài khoản/email và mật khẩu!';
       return;
@@ -62,13 +82,17 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    // 2. Xác thực tài khoản qua Backend API (/api/auth/login)
     this.isSubmitting = true;
     this.authService.loginApi(usernameOrEmail, password).subscribe({
       next: () => {
         this.isSubmitting = false;
         this.cdr.detectChanges();
-        this.router.navigate(['/chat']);
+        const joinTarget = this.pendingJoinCode || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('chat_bln_pending_join_code') || '' : '');
+        if (joinTarget) {
+          this.router.navigate(['/chat'], { queryParams: { join: joinTarget } });
+        } else {
+          this.router.navigate(['/chat']);
+        }
       },
       error: (err) => {
         this.isSubmitting = false;

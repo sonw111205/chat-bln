@@ -8,6 +8,9 @@ public class ConversationItemResponse {
     private Long id;
     private String name;
     private String type;
+    private String groupVisibility;
+    private String inviteCode;
+    private Integer pendingJoinRequestCount;
     private String avatarUrl;
     private Boolean isOnline;
     private String presenceStatus;
@@ -85,6 +88,30 @@ public class ConversationItemResponse {
 
     public String getType() {
         return type;
+    }
+
+    public String getGroupVisibility() {
+        return groupVisibility;
+    }
+
+    public void setGroupVisibility(String groupVisibility) {
+        this.groupVisibility = groupVisibility;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
+    }
+
+    public void setInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
+    }
+
+    public Integer getPendingJoinRequestCount() {
+        return pendingJoinRequestCount;
+    }
+
+    public void setPendingJoinRequestCount(Integer pendingJoinRequestCount) {
+        this.pendingJoinRequestCount = pendingJoinRequestCount;
     }
 
     public String getAvatarUrl() {
