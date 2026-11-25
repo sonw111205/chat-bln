@@ -2,10 +2,10 @@
 
 ## Danh sách file
 
-| File | Mô tả | Tác giả |
-|------|-------|---------|
-| `db.sql` | Schema chính — DDL đầy đủ 5 bảng + sample data (production) | TV1 — Sơn |
-| `schema_private_chat.sql` | Schema tách riêng 4 bảng lõi cho chat 1-1 (dev/test) | TV2 — Đức |
+| File | Mô tả | Phụ trách |
+|------|-------|-----------|
+| `db.sql` | Schema chính — DDL đầy đủ 7 bảng + sample data (production) | TV1 — Sơn & TV2 — Đức |
+| `schema_private_chat.sql` | Schema tách riêng phục vụ dev/test chat 1-1 | TV2 — Đức |
 
 ## Cách chạy
 
@@ -28,12 +28,14 @@ Script tự xóa bảng cũ (nếu có) rồi tạo lại + insert dữ liệu m
 
 > Mật khẩu đã mã hóa BCrypt (`$2a$10$...`), dùng để đăng nhập test qua API.
 
-## Bảng trong hệ thống
+## 7 bảng trong hệ thống
 
 | # | Bảng | Chức năng |
 |---|------|-----------|
-| 1 | `users` | Tài khoản người dùng |
-| 2 | `friendships` | Quan hệ kết bạn (PENDING / ACCEPTED / REJECTED) |
-| 3 | `conversations` | Cuộc hội thoại (PRIVATE 1-1 hoặc GROUP) |
-| 4 | `messages` | Tin nhắn trong conversation |
-| 5 | `conversation_members` | Thành viên tham gia conversation |
+| 1 | `users` | Tài khoản & hồ sơ người dùng, trạng thái online |
+| 2 | `friendships` | Quan hệ kết bạn hiện hành (`PENDING` / `ACCEPTED` / `REJECTED`) |
+| 3 | `friend_request_logs` | Nhật ký lượt gửi lời mời kết bạn (giới hạn tối đa 5 lần/ngày/cặp chống spam) |
+| 4 | `conversations` | Cuộc hội thoại (`PRIVATE` 1-1 hoặc `GROUP` nhóm) |
+| 5 | `conversation_members` | Thành viên tham gia hội thoại (`ADMIN` / `MEMBER`) |
+| 6 | `messages` | Tin nhắn & đính kèm trong hội thoại (`FOR_EVERYONE` xóa trực tiếp tại đây) |
+| 7 | `hidden_messages` | Danh sách tin nhắn ẩn riêng ở phía từng người dùng (`FOR_ME`) |

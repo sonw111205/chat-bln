@@ -1,146 +1,206 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 680" width="1120" height="680" font-family="Inter, Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 850" width="1240" height="850" font-family="Inter, Segoe UI, Arial, sans-serif">
   <defs>
     <style>
       .bg { fill: #f8fafc; }
-      .title { font-size: 20px; font-weight: 800; fill: #0f172a; }
-      .sub { font-size: 12px; fill: #64748b; }
+      .title { font-size: 21px; font-weight: 800; fill: #0f172a; }
+      .sub { font-size: 12.5px; fill: #475569; }
       .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 10; }
       .hdr-user { fill: #1d4ed8; }
       .hdr-rel { fill: #0f172a; }
+      .hdr-log { fill: #7c3aed; }
       .hdr-conv { fill: #0369a1; }
       .hdr-msg { fill: #047857; }
+      .hdr-hide { fill: #b45309; }
       .hdr-text { font-size: 13px; font-weight: 700; fill: #ffffff; }
       .col-pk { font-size: 11.5px; font-weight: 700; fill: #b45309; }
       .col-fk { font-size: 11.5px; font-weight: 600; fill: #1d4ed8; }
+      .col-uk { font-size: 11.5px; font-weight: 600; fill: #0f766e; }
       .col { font-size: 11.5px; fill: #1e293b; }
       .type { font-size: 10.5px; fill: #64748b; text-anchor: end; }
-      .edge { fill: none; stroke: #475569; stroke-width: 1.8; }
+      .edge { fill: none; stroke: #475569; stroke-width: 1.75; }
+      .edge-dash { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5 3; }
       .edge-lbl { font-size: 10.5px; font-weight: 600; fill: #334155; }
-      .row-sep { stroke: #f1f5f9; stroke-width: 1; }
     </style>
   </defs>
 
-  <rect width="1120" height="680" class="bg"/>
+  <rect width="1240" height="850" class="bg"/>
   <text x="36" y="38" class="title">ERD — Cơ sở dữ liệu Chat BLN (chat_bln)</text>
-  <text x="36" y="56" class="sub">6 bảng chuẩn hóa (kèm hidden_messages) • MySQL 8.0+ / MariaDB 10.6+ • utf8mb4_unicode_ci</text>
+  <text x="36" y="58" class="sub">7 bảng chuẩn hóa (users, friendships, friend_request_logs, conversations, conversation_members, messages, hidden_messages) • MySQL 8.0+ / MariaDB 10.6+</text>
 
-  <!-- Relationship Connectors -->
-  <!-- users -> friendships (requester & addressee) -->
-  <path d="M 326 150 L 420 150" class="edge"/>
-  <circle cx="412" cy="150" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
-  <path d="M 420 144 L 414 150 L 420 156" class="edge"/>
-  <text x="373" y="142" text-anchor="middle" class="edge-lbl">1 : N (requester)</text>
+  <!-- ==================== RELATIONSHIP CONNECTORS ==================== -->
 
-  <path d="M 326 190 L 420 190" class="edge"/>
-  <circle cx="412" cy="190" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
-  <path d="M 420 184 L 414 190 L 420 196" class="edge"/>
-  <text x="373" y="206" text-anchor="middle" class="edge-lbl">1 : N (addressee)</text>
+  <!-- 1. users -> friendships (requester & addressee) -->
+  <path d="M 336 158 L 450 158" class="edge"/>
+  <circle cx="441" cy="158" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 450 152 L 443 158 L 450 164" class="edge"/>
+  <text x="393" y="149" text-anchor="middle" class="edge-lbl">1 : N (requester)</text>
 
-  <!-- users -> conversations (created_by) -->
-  <path d="M 326 320 L 420 385" class="edge"/>
-  <text x="374" y="344" text-anchor="middle" class="edge-lbl">1 : N (created_by)</text>
+  <path d="M 336 202 L 450 202" class="edge"/>
+  <circle cx="441" cy="202" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 450 196 L 443 202 L 450 208" class="edge"/>
+  <text x="393" y="218" text-anchor="middle" class="edge-lbl">1 : N (addressee)</text>
 
-  <!-- users -> conversation_members -->
-  <path d="M 326 420 L 760 220" class="edge" stroke-dasharray="5 3"/>
-  <text x="545" y="295" text-anchor="middle" class="edge-lbl">1 : N (user_id)</text>
+  <!-- 2. users -> friend_request_logs (requester & addressee, max 5/day) -->
+  <path d="M 124 538 L 124 596" class="edge"/>
+  <circle cx="124" cy="587" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 118 596 L 124 589 L 130 596" class="edge"/>
+  <text x="86" y="571" text-anchor="middle" class="edge-lbl">1 : N (req)</text>
 
-  <!-- users -> messages -->
-  <path d="M 326 485 L 760 495" class="edge" stroke-dasharray="5 3"/>
-  <text x="560" y="510" text-anchor="middle" class="edge-lbl">1 : N (sender_id)</text>
+  <path d="M 248 538 L 248 596" class="edge"/>
+  <circle cx="248" cy="587" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 242 596 L 248 589 L 254 596" class="edge"/>
+  <text x="288" y="571" text-anchor="middle" class="edge-lbl">1 : N (addr)</text>
 
-  <!-- conversations -> conversation_members -->
-  <path d="M 680 375 L 760 250" class="edge"/>
-  <text x="706" y="300" class="edge-lbl">1 : N</text>
+  <!-- 3. users -> conversations (created_by) -->
+  <path d="M 336 392 L 450 438" class="edge"/>
+  <circle cx="441" cy="434" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <text x="393" y="404" text-anchor="middle" class="edge-lbl">1 : N (created_by)</text>
 
-  <!-- conversations -> messages -->
-  <path d="M 680 445 L 760 465" class="edge"/>
-  <text x="718" y="446" text-anchor="middle" class="edge-lbl">1 : N</text>
+  <!-- 4. users -> conversation_members (user_id) -->
+  <path d="M 336 322 C 560 322, 680 185, 864 185" class="edge-dash"/>
+  <text x="615" y="246" text-anchor="middle" class="edge-lbl">1 : N (user_id)</text>
 
-  <!-- messages -> conversation_members (last_read_message_id) -->
-  <path d="M 920 400 L 920 302" class="edge" stroke-dasharray="4 3"/>
-  <text x="975" y="355" text-anchor="middle" class="edge-lbl">0..1 (last_read)</text>
+  <!-- 5. users -> messages (sender_id) -->
+  <path d="M 336 472 C 580 596, 690 596, 864 466" class="edge-dash"/>
+  <text x="620" y="582" text-anchor="middle" class="edge-lbl">1 : N (sender_id)</text>
 
-  <!-- 1. TABLE: users -->
-  <g transform="translate(36, 84)">
-    <rect width="290" height="446" class="card"/>
-    <path d="M0 10 Q0 0 10 0 L280 0 Q290 0 290 10 L290 36 L0 36 Z" class="hdr-user"/>
-    <text x="14" y="23" class="hdr-text">users</text>
+  <!-- 6. users -> hidden_messages (user_id) -->
+  <path d="M 336 516 C 385 516, 390 676, 450 676" class="edge"/>
+  <circle cx="441" cy="676" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 450 670 L 443 676 L 450 682" class="edge"/>
+  <text x="394" y="636" text-anchor="middle" class="edge-lbl">1 : N (user_id)</text>
+
+  <!-- 7. conversations -> conversation_members -->
+  <path d="M 750 408 L 864 236" class="edge"/>
+  <circle cx="858" cy="245" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <text x="795" y="310" text-anchor="middle" class="edge-lbl">1 : N</text>
+
+  <!-- 8. conversations -> messages -->
+  <path d="M 750 472 L 864 438" class="edge"/>
+  <circle cx="855" cy="441" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <text x="805" y="445" text-anchor="middle" class="edge-lbl">1 : N</text>
+
+  <!-- 9. messages -> conversation_members (last_read_message_id) -->
+  <path d="M 1034 376 L 1034 310" class="edge-dash"/>
+  <text x="1095" y="347" text-anchor="middle" class="edge-lbl">0..1 (last_read)</text>
+
+  <!-- 10. messages -> hidden_messages (message_id) -->
+  <path d="M 864 646 C 810 646, 804 704, 750 704" class="edge"/>
+  <circle cx="759" cy="704" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+  <path d="M 750 698 L 757 704 L 750 710" class="edge"/>
+  <text x="808" y="692" text-anchor="middle" class="edge-lbl">1 : N (message_id)</text>
+
+  <!-- ==================== 1. TABLE: users ==================== -->
+  <g transform="translate(36, 92)">
+    <rect width="300" height="446" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-user"/>
+    <text x="14" y="23" class="hdr-text">1. users</text>
     <g transform="translate(14, 58)">
-      <text y="0" class="col-pk">PK  id</text><text x="262" y="0" class="type">BIGINT AI</text>
-      <text y="28" class="col">UK  username</text><text x="262" y="28" class="type">VARCHAR(50)</text>
-      <text y="56" class="col">    password</text><text x="262" y="56" class="type">VARCHAR(255)</text>
-      <text y="84" class="col">    full_name</text><text x="262" y="84" class="type">VARCHAR(100)</text>
-      <text y="112" class="col">    email</text><text x="262" y="112" class="type">VARCHAR(120)</text>
-      <text y="140" class="col">    phone</text><text x="262" y="140" class="type">VARCHAR(20)</text>
-      <text y="168" class="col">    gender</text><text x="262" y="168" class="type">VARCHAR(20)</text>
-      <text y="196" class="col">    dob</text><text x="262" y="196" class="type">DATE</text>
-      <text y="224" class="col">    bio</text><text x="262" y="224" class="type">VARCHAR(300)</text>
-      <text y="252" class="col">    avatar_url</text><text x="262" y="252" class="type">MEDIUMTEXT</text>
-      <text y="280" class="col">    is_online</text><text x="262" y="280" class="type">BOOLEAN</text>
-      <text y="308" class="col">    last_seen</text><text x="262" y="308" class="type">DATETIME(3)</text>
-      <text y="336" class="col">    created_at</text><text x="262" y="336" class="type">DATETIME(3)</text>
-      <text y="364" class="col">    updated_at</text><text x="262" y="364" class="type">DATETIME(3)</text>
+      <text y="0" class="col-pk">PK  id</text><text x="272" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-uk">UK  username</text><text x="272" y="28" class="type">VARCHAR(50)</text>
+      <text y="56" class="col">    password</text><text x="272" y="56" class="type">VARCHAR(255)</text>
+      <text y="84" class="col">    full_name</text><text x="272" y="84" class="type">VARCHAR(100)</text>
+      <text y="112" class="col">    email</text><text x="272" y="112" class="type">VARCHAR(120)</text>
+      <text y="140" class="col">    phone</text><text x="272" y="140" class="type">VARCHAR(20)</text>
+      <text y="168" class="col">    gender</text><text x="272" y="168" class="type">VARCHAR(20)</text>
+      <text y="196" class="col">    dob</text><text x="272" y="196" class="type">DATE</text>
+      <text y="224" class="col">    bio</text><text x="272" y="224" class="type">VARCHAR(300)</text>
+      <text y="252" class="col">    avatar_url</text><text x="272" y="252" class="type">MEDIUMTEXT</text>
+      <text y="280" class="col">    is_online</text><text x="272" y="280" class="type">BOOLEAN</text>
+      <text y="308" class="col">    last_seen</text><text x="272" y="308" class="type">DATETIME(3)</text>
+      <text y="336" class="col">    created_at</text><text x="272" y="336" class="type">DATETIME(3)</text>
+      <text y="364" class="col">    updated_at</text><text x="272" y="364" class="type">DATETIME(3)</text>
     </g>
   </g>
 
-  <!-- 2. TABLE: friendships -->
-  <g transform="translate(420, 84)">
-    <rect width="260" height="216" class="card"/>
-    <path d="M0 10 Q0 0 10 0 L250 0 Q260 0 260 10 L260 36 L0 36 Z" class="hdr-rel"/>
-    <text x="14" y="23" class="hdr-text">friendships</text>
+  <!-- ==================== 2. TABLE: friendships ==================== -->
+  <g transform="translate(450, 92)">
+    <rect width="300" height="216" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-rel"/>
+    <text x="14" y="23" class="hdr-text">2. friendships</text>
     <g transform="translate(14, 58)">
-      <text y="0" class="col-pk">PK  id</text><text x="232" y="0" class="type">BIGINT AI</text>
-      <text y="28" class="col-fk">FK  requester_id</text><text x="232" y="28" class="type">BIGINT</text>
-      <text y="56" class="col-fk">FK  addressee_id</text><text x="232" y="56" class="type">BIGINT</text>
-      <text y="84" class="col">    status</text><text x="232" y="84" class="type">VARCHAR(20)</text>
-      <text y="112" class="col">    created_at</text><text x="232" y="112" class="type">DATETIME(3)</text>
-      <text y="140" class="col">    updated_at</text><text x="232" y="140" class="type">DATETIME(3)</text>
+      <text y="0" class="col-pk">PK  id</text><text x="272" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-fk">FK  requester_id</text><text x="272" y="28" class="type">BIGINT (UK)</text>
+      <text y="56" class="col-fk">FK  addressee_id</text><text x="272" y="56" class="type">BIGINT (UK)</text>
+      <text y="84" class="col">    status</text><text x="272" y="84" class="type">PENDING|ACCEPTED|REJECTED</text>
+      <text y="112" class="col">    created_at</text><text x="272" y="112" class="type">DATETIME(3)</text>
+      <text y="140" class="col">    updated_at</text><text x="272" y="140" class="type">DATETIME(3)</text>
     </g>
   </g>
 
-  <!-- 3. TABLE: conversations -->
-  <g transform="translate(420, 336)">
-    <rect width="260" height="216" class="card"/>
-    <path d="M0 10 Q0 0 10 0 L250 0 Q260 0 260 10 L260 36 L0 36 Z" class="hdr-conv"/>
-    <text x="14" y="23" class="hdr-text">conversations</text>
+  <!-- ==================== 3. TABLE: friend_request_logs ==================== -->
+  <g transform="translate(36, 596)">
+    <rect width="300" height="168" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-log"/>
+    <text x="14" y="23" class="hdr-text">3. friend_request_logs (≤ 5/ngày)</text>
     <g transform="translate(14, 58)">
-      <text y="0" class="col-pk">PK  id</text><text x="232" y="0" class="type">BIGINT AI</text>
-      <text y="28" class="col">    name</text><text x="232" y="28" class="type">VARCHAR(100)</text>
-      <text y="56" class="col">    type</text><text x="232" y="56" class="type">PRIVATE|GROUP</text>
-      <text y="84" class="col-fk">FK  created_by</text><text x="232" y="84" class="type">BIGINT NULL</text>
-      <text y="112" class="col">    created_at</text><text x="232" y="112" class="type">DATETIME(3)</text>
-      <text y="140" class="col">    updated_at</text><text x="232" y="140" class="type">DATETIME(3)</text>
+      <text y="0" class="col-pk">PK  id</text><text x="272" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-fk">FK  requester_id</text><text x="272" y="28" class="type">BIGINT</text>
+      <text y="56" class="col-fk">FK  addressee_id</text><text x="272" y="56" class="type">BIGINT</text>
+      <text y="84" class="col">    created_at</text><text x="272" y="84" class="type">DATETIME(3) IDX</text>
     </g>
   </g>
 
-  <!-- 4. TABLE: conversation_members -->
-  <g transform="translate(760, 84)">
-    <rect width="320" height="218" class="card"/>
-    <path d="M0 10 Q0 0 10 0 L310 0 Q320 0 320 10 L320 36 L0 36 Z" class="hdr-rel"/>
-    <text x="14" y="23" class="hdr-text">conversation_members</text>
+  <!-- ==================== 4. TABLE: conversations ==================== -->
+  <g transform="translate(450, 356)">
+    <rect width="300" height="216" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-conv"/>
+    <text x="14" y="23" class="hdr-text">4. conversations</text>
     <g transform="translate(14, 58)">
-      <text y="0" class="col-pk">PK  id</text><text x="292" y="0" class="type">BIGINT AI</text>
-      <text y="28" class="col-fk">FK  conversation_id</text><text x="292" y="28" class="type">BIGINT</text>
-      <text y="56" class="col-fk">FK  user_id</text><text x="292" y="56" class="type">BIGINT</text>
-      <text y="84" class="col">    role</text><text x="292" y="84" class="type">ADMIN|MEMBER</text>
-      <text y="112" class="col-fk">FK  last_read_message_id</text><text x="292" y="112" class="type">BIGINT NULL</text>
-      <text y="140" class="col">    joined_at</text><text x="292" y="140" class="type">DATETIME(3)</text>
+      <text y="0" class="col-pk">PK  id</text><text x="272" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col">    name</text><text x="272" y="28" class="type">VARCHAR(100) NULL</text>
+      <text y="56" class="col">    type</text><text x="272" y="56" class="type">PRIVATE | GROUP</text>
+      <text y="84" class="col-fk">FK  created_by</text><text x="272" y="84" class="type">BIGINT NULL</text>
+      <text y="112" class="col">    created_at</text><text x="272" y="112" class="type">DATETIME(3)</text>
+      <text y="140" class="col">    updated_at</text><text x="272" y="140" class="type">DATETIME(3)</text>
     </g>
   </g>
 
-  <!-- 5. TABLE: messages -->
-  <g transform="translate(760, 400)">
-    <rect width="320" height="190" class="card"/>
-    <path d="M0 10 Q0 0 10 0 L310 0 Q320 0 320 10 L320 36 L0 36 Z" class="hdr-msg"/>
-    <text x="14" y="23" class="hdr-text">messages</text>
+  <!-- ==================== 5. TABLE: conversation_members ==================== -->
+  <g transform="translate(864, 92)">
+    <rect width="340" height="218" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L330 0 Q340 0 340 10 L340 36 L0 36 Z" class="hdr-rel"/>
+    <text x="14" y="23" class="hdr-text">5. conversation_members</text>
     <g transform="translate(14, 58)">
-      <text y="0" class="col-pk">PK  id</text><text x="292" y="0" class="type">BIGINT AI</text>
-      <text y="28" class="col-fk">FK  conversation_id</text><text x="292" y="28" class="type">BIGINT</text>
-      <text y="56" class="col-fk">FK  sender_id</text><text x="292" y="56" class="type">BIGINT</text>
-      <text y="84" class="col">    content</text><text x="292" y="84" class="type">TEXT</text>
-      <text y="112" class="col">    created_at</text><text x="292" y="112" class="type">DATETIME(3)</text>
+      <text y="0" class="col-pk">PK  id</text><text x="312" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-fk">FK  conversation_id</text><text x="312" y="28" class="type">BIGINT (UK)</text>
+      <text y="56" class="col-fk">FK  user_id</text><text x="312" y="56" class="type">BIGINT (UK)</text>
+      <text y="84" class="col">    role</text><text x="312" y="84" class="type">ADMIN | MEMBER</text>
+      <text y="112" class="col-fk">FK  last_read_message_id</text><text x="312" y="112" class="type">BIGINT NULL</text>
+      <text y="140" class="col">    joined_at</text><text x="312" y="140" class="type">DATETIME(3)</text>
     </g>
   </g>
 
-  <text x="36" y="652" class="sub">Chú thích: PK = Primary Key • FK = Foreign Key • UK = Unique Key • AI = AUTO_INCREMENT</text>
+  <!-- ==================== 6. TABLE: messages ==================== -->
+  <g transform="translate(864, 376)">
+    <rect width="340" height="304" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L330 0 Q340 0 340 10 L340 36 L0 36 Z" class="hdr-msg"/>
+    <text x="14" y="23" class="hdr-text">6. messages</text>
+    <g transform="translate(14, 58)">
+      <text y="0" class="col-pk">PK  id</text><text x="312" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-fk">FK  conversation_id</text><text x="312" y="28" class="type">BIGINT</text>
+      <text y="56" class="col-fk">FK  sender_id</text><text x="312" y="56" class="type">BIGINT</text>
+      <text y="84" class="col">    content</text><text x="312" y="84" class="type">TEXT</text>
+      <text y="112" class="col">    attachment_url</text><text x="312" y="112" class="type">VARCHAR(500) NULL</text>
+      <text y="140" class="col">    attachment_type</text><text x="312" y="140" class="type">VARCHAR(20) NULL</text>
+      <text y="168" class="col">    attachment_name</text><text x="312" y="168" class="type">VARCHAR(255) NULL</text>
+      <text y="196" class="col">    attachment_size</text><text x="312" y="196" class="type">VARCHAR(30) NULL</text>
+      <text y="224" class="col">    created_at</text><text x="312" y="224" class="type">DATETIME(3)</text>
+    </g>
+  </g>
+
+  <!-- ==================== 7. TABLE: hidden_messages ==================== -->
+  <g transform="translate(450, 620)">
+    <rect width="300" height="168" class="card"/>
+    <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-hide"/>
+    <text x="14" y="23" class="hdr-text">7. hidden_messages (FOR_ME)</text>
+    <g transform="translate(14, 58)">
+      <text y="0" class="col-pk">PK  id</text><text x="272" y="0" class="type">BIGINT AI</text>
+      <text y="28" class="col-fk">FK  user_id</text><text x="272" y="28" class="type">BIGINT (UK)</text>
+      <text y="56" class="col-fk">FK  message_id</text><text x="272" y="56" class="type">BIGINT (UK)</text>
+      <text y="84" class="col">    created_at</text><text x="272" y="84" class="type">DATETIME(3)</text>
+    </g>
+  </g>
+
+  <text x="36" y="822" class="sub">Chú thích: PK = Primary Key • FK = Foreign Key • UK = Unique Key • IDX = Indexed • AI = AUTO_INCREMENT</text>
 </svg>
