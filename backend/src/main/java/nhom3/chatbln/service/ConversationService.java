@@ -59,6 +59,7 @@ public class ConversationService {
             String name = conv.getName();
             String avatarUrl = null;
             Boolean isOnline = false;
+            String presenceStatus = null;
             Long targetUserId = null;
             String targetUsername = null;
             String email = null;
@@ -81,7 +82,8 @@ public class ConversationService {
                         User friend = other.getUser();
                         name = friend.getFullName();
                         avatarUrl = friend.getAvatarUrl();
-                        isOnline = friend.getIsOnline();
+                        isOnline = friend.getEffectiveIsOnline();
+                        presenceStatus = friend.getEffectivePresenceStatus();
                         targetUserId = friend.getId();
                         targetUsername = friend.getUsername();
                         email = friend.getEmail();
@@ -153,6 +155,7 @@ public class ConversationService {
             itemResp.setMembers(groupMembers);
             itemResp.setIsFriend(isFriend);
             itemResp.setFriendshipStatus(friendshipStatus);
+            itemResp.setPresenceStatus(presenceStatus);
             result.add(itemResp);
         }
 
@@ -195,7 +198,8 @@ public class ConversationService {
                     u.getFullName(),
                     u.getAvatarUrl(),
                     isAdmin ? "ADMIN" : "MEMBER",
-                    Boolean.TRUE.equals(u.getIsOnline()),
+                    u.getEffectiveIsOnline(),
+                    u.getEffectivePresenceStatus(),
                     u.getLastSeen(),
                     m.getJoinedAt()
             ));

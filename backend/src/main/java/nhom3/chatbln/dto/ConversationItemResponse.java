@@ -10,6 +10,7 @@ public class ConversationItemResponse {
     private String type;
     private String avatarUrl;
     private Boolean isOnline;
+    private String presenceStatus;
     private Long targetUserId;
     private String targetUsername;
     private String email;
@@ -92,6 +93,14 @@ public class ConversationItemResponse {
 
     public Boolean getIsOnline() {
         return isOnline;
+    }
+
+    public String getPresenceStatus() {
+        return presenceStatus;
+    }
+
+    public void setPresenceStatus(String presenceStatus) {
+        this.presenceStatus = presenceStatus;
     }
 
     public Long getTargetUserId() {

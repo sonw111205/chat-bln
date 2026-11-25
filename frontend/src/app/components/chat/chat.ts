@@ -12,6 +12,7 @@ import {
   MessageDeleteMode,
   MessageDto,
   PresenceEvent,
+  PresenceStatusType,
   UserSearchResponse
 } from '../../models/chat.models';
 // @ts-ignore
@@ -55,6 +56,7 @@ export interface Conversation {
   targetUsername?: string;
   avatar: string;
   online: boolean;
+  presenceStatus?: PresenceStatusType | string;
   statusText?: string;
   unreadCount: number;
   isMuted?: boolean;
@@ -84,6 +86,7 @@ export interface Contact {
   avatar: string;
   phone: string;
   online: boolean;
+  presenceStatus?: PresenceStatusType | string;
   department: string;
 }
 
@@ -97,6 +100,7 @@ export interface UserProfile {
   dob: string;
   bio: string;
   avatar: string;
+  presenceStatus?: PresenceStatusType;
 }
 
 @Component({
@@ -187,8 +191,17 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     gender: 'Nam',
     dob: '2003-06-18',
     bio: 'Fullstack Web Developer • Thành viên dự án Chat BLN. Đang xây dựng giao diện ứng dụng nhắn tin trực tuyến.',
-    avatar: '/avatars/default-avatar.svg'
+    avatar: '/avatars/default-avatar.svg',
+    presenceStatus: 'ONLINE'
   };
+
+  readonly presenceOptions: Array<{ value: PresenceStatusType; label: string; dotClass: string }> = [
+    { value: 'ONLINE', label: 'Trực tuyến (Online)', dotClass: 'online' },
+    { value: 'IDLE', label: 'Tạm vắng (Idle)', dotClass: 'idle' },
+    { value: 'SLEEP', label: 'Chế độ ngủ (Sleep)', dotClass: 'sleep' },
+    { value: 'DND', label: 'Không làm phiền (DND)', dotClass: 'dnd' },
+    { value: 'OFFLINE', label: 'Ẩn trạng thái (Offline)', dotClass: 'offline' }
+  ];
 
   // Form tạm dùng khi chỉnh sửa hồ sơ cá nhân
   editFormData: UserProfile = { ...this.currentUser };
@@ -386,8 +399,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.showToast(`Cuộc gọi video tới ${this.activeChat.name} đang được phát triển.`);
   }
 
-  formatPresenceStatus(isOnline?: boolean, lastSeen?: string): string {
-    if (isOnline) return 'Đang hoạt động';
+  formatPresenceStatus(isOnline?: boolean, lastSeen?: string, presenceStatus?: string): string {
+    if (isOnline) {
+      const normalized = this.normalizePresenceStatus(presenceStatus);
+      if (normalized === 'IDLE') return 'Tạm vắng (Idle)';
+      if (normalized === 'SLEEP') return 'Chế độ ngủ (Sleep)';
+      if (normalized === 'DND') return 'Không làm phiền (DND)';
+      if (normalized !== 'OFFLINE') return 'Trực tuyến';
+    }
     if (!lastSeen) return 'Ngoại tuyến';
     const d = new Date(lastSeen);
     if (isNaN(d.getTime())) return 'Ngoại tuyến';
@@ -397,6 +416,58 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     const diffHr = Math.floor(diffMin / 60);
     if (diffHr < 24) return `Hoạt động ${diffHr} giờ trước`;
     return `Hoạt động ${Math.floor(diffHr / 24)} ngày trước`;
+  }
+
+  normalizePresenceStatus(raw?: string): PresenceStatusType {
+    const clean = (raw || '').trim().toUpperCase();
+    if (clean === 'IDLE' || clean === 'AWAY') return 'IDLE';
+    if (clean === 'SLEEP') return 'SLEEP';
+    if (clean === 'DND' || clean === 'BUSY') return 'DND';
+    if (clean === 'OFFLINE' || clean === 'INVISIBLE') return 'OFFLINE';
+    return 'ONLINE';
+  }
+
+  presenceDotClass(isOnline?: boolean, presenceStatus?: string): string {
+    if (!isOnline) return 'offline';
+    const mode = this.normalizePresenceStatus(presenceStatus);
+    return mode.toLowerCase();
+  }
+
+  myPresenceDotClass(): string {
+    return this.normalizePresenceStatus(this.currentUser.presenceStatus).toLowerCase();
+  }
+
+  myPresenceLabel(): string {
+    const mode = this.normalizePresenceStatus(this.currentUser.presenceStatus);
+    return this.presenceOptions.find(o => o.value === mode)?.label || 'Trực tuyến (Online)';
+  }
+
+  changeMyPresence(mode: PresenceStatusType): void {
+    const prev = this.currentUser.presenceStatus || 'ONLINE';
+    this.currentUser.presenceStatus = mode;
+    this.editFormData.presenceStatus = mode;
+    this.syncView();
+
+    if (!this.authService.getToken()) {
+      this.showToast(`Đã đổi trạng thái sang ${this.myPresenceLabel()}.`);
+      return;
+    }
+
+    this.chatService.updateMyPresence(mode).subscribe({
+      next: updated => {
+        const nextMode = this.normalizePresenceStatus(updated.presenceStatus || mode);
+        this.currentUser.presenceStatus = nextMode;
+        this.editFormData.presenceStatus = nextMode;
+        this.showToast(`Đã đổi trạng thái sang ${this.myPresenceLabel()}.`);
+        this.syncView();
+      },
+      error: err => {
+        this.currentUser.presenceStatus = prev;
+        this.editFormData.presenceStatus = prev;
+        this.showToast(err?.error?.message || 'Không thể cập nhật trạng thái hoạt động.');
+        this.syncView();
+      }
+    });
   }
 
   resolveAvatarUrl(url?: string): string {
@@ -416,7 +487,8 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           gender: (profile.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác',
           dob: profile.dob || '',
           bio: profile.bio || '',
-          avatar: profile.avatarUrl || '/avatars/default-avatar.svg'
+          avatar: profile.avatarUrl || '/avatars/default-avatar.svg',
+          presenceStatus: this.normalizePresenceStatus(profile.presenceStatus)
         };
         this.editFormData = { ...this.currentUser };
         this.authService.updateUserProfile({
@@ -437,18 +509,33 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   private handlePresenceEvent(ev: PresenceEvent): void {
     if (!ev || !ev.userId) return;
-    const statusText = this.formatPresenceStatus(ev.isOnline, ev.lastSeen);
+    const statusText = this.formatPresenceStatus(ev.isOnline, ev.lastSeen, ev.presenceStatus);
     let changed = false;
+
+    if (
+      ev.userId === this.currentUser.id ||
+      (ev.username && ev.username.toLowerCase() === this.currentUser.username.toLowerCase())
+    ) {
+      if (ev.isOnline && ev.presenceStatus) {
+        const nextSelf = this.normalizePresenceStatus(ev.presenceStatus);
+        if (this.currentUser.presenceStatus !== nextSelf) {
+          this.currentUser.presenceStatus = nextSelf;
+          changed = true;
+        }
+      }
+    }
 
     for (const conv of this.conversations) {
       if (!conv.isGroup && conv.targetUserId === ev.userId) {
         conv.online = !!ev.isOnline;
+        conv.presenceStatus = ev.presenceStatus || (ev.isOnline ? 'ONLINE' : 'OFFLINE');
         conv.statusText = statusText;
         changed = true;
       } else if (conv.isGroup && conv.groupMembers?.length) {
         for (const m of conv.groupMembers) {
           if (m.id === ev.userId) {
             m.isOnline = !!ev.isOnline;
+            m.presenceStatus = ev.presenceStatus || (ev.isOnline ? 'ONLINE' : 'OFFLINE');
             m.lastSeen = ev.lastSeen || m.lastSeen;
             changed = true;
           }
@@ -459,6 +546,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     for (const contact of this.contacts) {
       if (contact.id === ev.userId) {
         contact.online = !!ev.isOnline;
+        contact.presenceStatus = ev.presenceStatus || (ev.isOnline ? 'ONLINE' : 'OFFLINE');
         changed = true;
       }
     }
@@ -696,9 +784,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               targetUsername: item.targetUsername || existing?.targetUsername || matchedContact?.department?.replace(/^@/, ''),
               avatar: this.resolveAvatarUrl(item.avatarUrl),
               online: !!item.isOnline,
+              presenceStatus: item.presenceStatus || (item.isOnline ? 'ONLINE' : 'OFFLINE'),
               statusText: item.type === 'GROUP'
                 ? `${item.memberCount || item.members?.length || existing?.groupMembers?.length || 1} thành viên`
-                : this.formatPresenceStatus(item.isOnline, item.lastSeen),
+                : this.formatPresenceStatus(item.isOnline, item.lastSeen, item.presenceStatus),
               unreadCount: existing?.unreadCount || 0,
               isPinned: existing?.isMuted ? existing.isPinned : existing?.isPinned,
               isMuted: existing?.isMuted,
@@ -875,6 +964,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
             avatar: this.resolveAvatarUrl(f.avatarUrl),
             phone: '',
             online: f.isOnline,
+            presenceStatus: f.presenceStatus || (f.isOnline ? 'ONLINE' : 'OFFLINE'),
             department: `@${f.username}`
           }));
           this.enrichConversationUsernames();

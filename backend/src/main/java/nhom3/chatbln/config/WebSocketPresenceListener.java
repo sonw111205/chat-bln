@@ -90,7 +90,13 @@ public class WebSocketPresenceListener {
             User saved = userRepository.save(user);
             messagingTemplate.convertAndSend(
                     "/topic/presence",
-                    new PresenceEvent(saved.getId(), saved.getUsername(), saved.getIsOnline(), saved.getLastSeen())
+                    new PresenceEvent(
+                            saved.getId(),
+                            saved.getUsername(),
+                            saved.getEffectiveIsOnline(),
+                            saved.getEffectivePresenceStatus(),
+                            saved.getLastSeen()
+                    )
             );
         });
     }

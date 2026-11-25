@@ -15,6 +15,7 @@ public class UserProfileResponse {
     private String bio;
     private String avatarUrl;
     private Boolean isOnline;
+    private String presenceStatus;
     private LocalDateTime lastSeen;
 
     public UserProfileResponse(
@@ -25,7 +26,7 @@ public class UserProfileResponse {
             Boolean isOnline,
             LocalDateTime lastSeen
     ) {
-        this(id, username, fullName, null, null, null, null, null, avatarUrl, isOnline, lastSeen);
+        this(id, username, fullName, null, null, null, null, null, avatarUrl, isOnline, "ONLINE", lastSeen);
     }
 
     public UserProfileResponse(
@@ -41,6 +42,23 @@ public class UserProfileResponse {
             Boolean isOnline,
             LocalDateTime lastSeen
     ) {
+        this(id, username, fullName, email, phone, gender, dob, bio, avatarUrl, isOnline, "ONLINE", lastSeen);
+    }
+
+    public UserProfileResponse(
+            Long id,
+            String username,
+            String fullName,
+            String email,
+            String phone,
+            String gender,
+            LocalDate dob,
+            String bio,
+            String avatarUrl,
+            Boolean isOnline,
+            String presenceStatus,
+            LocalDateTime lastSeen
+    ) {
         this.id = id;
         this.username = username;
         this.fullName = fullName;
@@ -51,6 +69,7 @@ public class UserProfileResponse {
         this.bio = bio;
         this.avatarUrl = avatarUrl;
         this.isOnline = isOnline;
+        this.presenceStatus = presenceStatus;
         this.lastSeen = lastSeen;
     }
 
@@ -92,6 +111,10 @@ public class UserProfileResponse {
 
     public Boolean getIsOnline() {
         return isOnline;
+    }
+
+    public String getPresenceStatus() {
+        return presenceStatus;
     }
 
     public LocalDateTime getLastSeen() {

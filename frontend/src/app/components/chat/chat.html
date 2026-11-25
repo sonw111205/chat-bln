@@ -51,9 +51,9 @@
         type="button"
         class="rail-avatar-btn"
         (click)="openProfileModal()"
-        [title]="currentUser.displayName + ' (@' + currentUser.username + ')'">
+        [title]="currentUser.displayName + ' (@' + currentUser.username + ') - ' + myPresenceLabel()">
         <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="rail-avatar">
-        <span class="presence-dot"></span>
+        <span class="presence-dot" [ngClass]="myPresenceDotClass()"></span>
       </button>
 
       <button
@@ -131,7 +131,7 @@
 
         <div class="cell-avatar-wrap">
           <img [src]="chat.avatar" [alt]="chat.name" class="cell-avatar">
-          <span *ngIf="chat.online" class="presence-dot"></span>
+          <span *ngIf="chat.online && !chat.isGroup" class="presence-dot" [ngClass]="presenceDotClass(chat.online, chat.presenceStatus)"></span>
         </div>
 
         <div class="cell-body min-w-0">
@@ -218,11 +218,11 @@
         (click)="selectContact(contact)">
         <div class="cell-avatar-wrap">
           <img [src]="contact.avatar" [alt]="contact.name" class="cell-avatar">
-          <span *ngIf="contact.online" class="presence-dot"></span>
+          <span *ngIf="contact.online" class="presence-dot" [ngClass]="presenceDotClass(contact.online, contact.presenceStatus)"></span>
         </div>
         <div class="cell-body min-w-0">
           <div class="cell-title text-truncate">{{ contact.name }}</div>
-          <div class="cell-subtitle text-truncate">{{ contact.department }}<ng-container *ngIf="contact.phone"> • {{ contact.phone }}</ng-container></div>
+          <div class="cell-subtitle text-truncate">{{ contact.department }} • {{ formatPresenceStatus(contact.online, undefined, contact.presenceStatus) }}<ng-container *ngIf="contact.phone"> • {{ contact.phone }}</ng-container></div>
         </div>
         <div class="d-flex align-items-center gap-1 flex-shrink-0">
           <button type="button" class="sys-chip-btn sm" (click)="selectContact(contact); $event.stopPropagation()">
@@ -316,7 +316,7 @@
           <div class="d-flex align-items-center min-w-0 flex-grow-1 gap-2 cursor-pointer py-1" (click)="toggleFriendDetails()">
             <div class="cell-avatar-wrap sm flex-shrink-0">
               <img [src]="activeChat.avatar" [alt]="activeChat.name" class="cell-avatar-sm">
-              <span *ngIf="activeChat.online" class="presence-dot sm"></span>
+              <span *ngIf="activeChat.online && !activeChat.isGroup" class="presence-dot sm" [ngClass]="presenceDotClass(activeChat.online, activeChat.presenceStatus)"></span>
             </div>
             <div class="min-w-0 flex-grow-1">
               <div class="d-flex align-items-center gap-1 min-w-0">
@@ -650,7 +650,7 @@
       <div class="inspector-hero">
         <div class="cell-avatar-wrap lg mb-2">
           <img [src]="activeChat.avatar" [alt]="activeChat.name" class="inspector-avatar">
-          <span *ngIf="activeChat.online" class="presence-dot lg"></span>
+          <span *ngIf="activeChat.online && !activeChat.isGroup" class="presence-dot lg" [ngClass]="presenceDotClass(activeChat.online, activeChat.presenceStatus)"></span>
         </div>
         <h3 class="inspector-name">{{ activeChat.name }}</h3>
         <div *ngIf="activeChat.targetUsername" class="cell-handle mb-2">&#64;{{ activeChat.targetUsername }}</div>
@@ -691,7 +691,7 @@
           <div *ngFor="let member of activeChat.groupMembers" class="group-member-row">
             <div class="cell-avatar-wrap sm flex-shrink-0">
               <img [src]="resolveAvatarUrl(member.avatarUrl)" [alt]="member.fullName || member.username" class="cell-avatar-sm">
-              <span *ngIf="member.isOnline" class="presence-dot sm"></span>
+              <span *ngIf="member.isOnline" class="presence-dot sm" [ngClass]="presenceDotClass(member.isOnline, member.presenceStatus)"></span>
             </div>
 
             <div class="min-w-0 flex-grow-1">
@@ -840,13 +840,28 @@
         <div class="text-center mb-3">
           <div class="cell-avatar-wrap lg mb-2">
             <img [src]="resolveAvatarUrl(currentUser.avatar)" [alt]="currentUser.displayName" class="inspector-avatar">
-            <span class="presence-dot lg"></span>
+            <span class="presence-dot lg" [ngClass]="myPresenceDotClass()"></span>
           </div>
           <h3 class="inspector-name mb-0">{{ currentUser.displayName }}</h3>
           <div class="cell-handle mb-2">&#64;{{ currentUser.username }}</div>
           <button type="button" class="sys-chip-btn" (click)="startEditProfile()">
             <i class="bi bi-pencil me-1"></i>Chỉnh sửa hồ sơ
           </button>
+        </div>
+
+        <div class="inset-card">
+          <div class="section-caption mb-2">Trạng thái hoạt động</div>
+          <div class="presence-mode-grid">
+            <button
+              *ngFor="let opt of presenceOptions"
+              type="button"
+              class="presence-mode-chip"
+              [class.active]="normalizePresenceStatus(currentUser.presenceStatus) === opt.value"
+              (click)="changeMyPresence(opt.value)">
+              <span class="presence-inline-dot" [ngClass]="opt.dotClass"></span>
+              <span class="text-truncate">{{ opt.label }}</span>
+            </button>
+          </div>
         </div>
 
         <div class="inset-card">

@@ -1,6 +1,7 @@
 package nhom3.chatbln.controller;
 
 import jakarta.validation.Valid;
+import nhom3.chatbln.dto.UpdatePresenceRequest;
 import nhom3.chatbln.dto.UpdateProfileRequest;
 import nhom3.chatbln.dto.UserProfileResponse;
 import nhom3.chatbln.dto.UserSearchResponse;
@@ -32,6 +33,16 @@ public class UserController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(userService.updateProfile(authentication.getName(), request));
+    }
+
+    @PutMapping("/me/presence")
+    public ResponseEntity<UserProfileResponse> updateCurrentUserPresence(
+            @Valid @RequestBody UpdatePresenceRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                userService.updatePresenceStatus(authentication.getName(), request.getPresenceStatus())
+        );
     }
 
     @GetMapping("/search")

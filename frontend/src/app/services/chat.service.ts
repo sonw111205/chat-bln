@@ -33,6 +33,12 @@ export class ChatService {
     return this.http.put<UserProfileResponse>(`${environment.apiUrl}/users/me`, payload);
   }
 
+  updateMyPresence(presenceStatus: string): Observable<UserProfileResponse> {
+    return this.http.put<UserProfileResponse>(`${environment.apiUrl}/users/me/presence`, {
+      presenceStatus
+    });
+  }
+
   getConversations(): Observable<ConversationItemResponse[]> {
     return this.http.get<ConversationItemResponse[]>(`${environment.apiUrl}/conversations`);
   }

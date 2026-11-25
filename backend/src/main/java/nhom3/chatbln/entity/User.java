@@ -4,6 +4,7 @@ package nhom3.chatbln.entity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
 @Table(name = "users")
@@ -42,6 +43,9 @@ public class User {
 
     @Column(name = "is_online", nullable = false)
     private Boolean isOnline = false;
+
+    @Column(name = "presence_status", nullable = false, length = 20)
+    private String presenceStatus = "ONLINE";
 
     @Column(name = "last_seen")
     private LocalDateTime lastSeen;
@@ -144,6 +148,38 @@ public class User {
 
     public void setIsOnline(Boolean isOnline) {
         this.isOnline = isOnline;
+    }
+
+    public String getPresenceStatus() {
+        return normalizePresenceStatus(presenceStatus);
+    }
+
+    public void setPresenceStatus(String presenceStatus) {
+        this.presenceStatus = normalizePresenceStatus(presenceStatus);
+    }
+
+    public boolean getEffectiveIsOnline() {
+        return Boolean.TRUE.equals(isOnline) && !"OFFLINE".equals(getPresenceStatus());
+    }
+
+    public String getEffectivePresenceStatus() {
+        if (!Boolean.TRUE.equals(isOnline)) {
+            return "OFFLINE";
+        }
+        return getPresenceStatus();
+    }
+
+    public static String normalizePresenceStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "ONLINE";
+        }
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "IDLE", "AWAY" -> "IDLE";
+            case "SLEEP" -> "SLEEP";
+            case "DND", "BUSY" -> "DND";
+            case "OFFLINE", "INVISIBLE" -> "OFFLINE";
+            default -> "ONLINE";
+        };
     }
 
     public LocalDateTime getLastSeen() {

@@ -329,6 +329,55 @@
   border: 2.5px solid var(--sys-surface);
 }
 
+.presence-dot.online { background: #22c55e; }
+.presence-dot.idle { background: #f59e0b; }
+.presence-dot.sleep { background: #8b5cf6; }
+.presence-dot.dnd { background: #ef4444; }
+.presence-dot.offline { background: #94a3b8; }
+
+.presence-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.presence-mode-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--sys-border);
+  background: var(--sys-surface-2);
+  color: var(--sys-text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.presence-mode-chip:hover {
+  background: var(--sys-surface-3);
+}
+
+.presence-mode-chip.active {
+  border-color: var(--sys-accent);
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+}
+
+.presence-inline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.presence-inline-dot.online { background: #22c55e; }
+.presence-inline-dot.idle { background: #f59e0b; }
+.presence-inline-dot.sleep { background: #8b5cf6; }
+.presence-inline-dot.dnd { background: #ef4444; }
+.presence-inline-dot.offline { background: #94a3b8; }
+
 .presence-dot.sm {
   width: 11px;
   height: 11px;

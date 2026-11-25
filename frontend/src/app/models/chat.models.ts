@@ -6,6 +6,8 @@ export interface AuthResponse {
   tokenType: string;
 }
 
+export type PresenceStatusType = 'ONLINE' | 'IDLE' | 'SLEEP' | 'DND' | 'OFFLINE';
+
 export interface UserProfileResponse {
   id: number;
   username: string;
@@ -17,6 +19,7 @@ export interface UserProfileResponse {
   bio?: string;
   avatarUrl?: string;
   isOnline: boolean;
+  presenceStatus?: PresenceStatusType | string;
   lastSeen?: string;
 }
 
@@ -34,6 +37,7 @@ export interface PresenceEvent {
   userId: number;
   username: string;
   isOnline: boolean;
+  presenceStatus?: PresenceStatusType | string;
   lastSeen?: string;
 }
 
@@ -43,6 +47,7 @@ export interface FriendResponse {
   fullName: string;
   avatarUrl?: string;
   isOnline: boolean;
+  presenceStatus?: PresenceStatusType | string;
   lastSeen?: string;
 }
 
@@ -66,6 +71,7 @@ export interface UserSearchResponse {
   fullName: string;
   avatarUrl?: string;
   isOnline: boolean;
+  presenceStatus?: PresenceStatusType | string;
   isFriend: boolean;
   friendshipStatus?: string;
 }
@@ -85,6 +91,7 @@ export interface GroupMemberDto {
   avatarUrl?: string;
   role: 'ADMIN' | 'MEMBER' | string;
   isOnline?: boolean;
+  presenceStatus?: PresenceStatusType | string;
   lastSeen?: string;
   joinedAt?: string;
 }
@@ -101,6 +108,7 @@ export interface ConversationItemResponse {
   type: 'PRIVATE' | 'GROUP';
   avatarUrl?: string;
   isOnline?: boolean;
+  presenceStatus?: PresenceStatusType | string;
   targetUserId?: number;
   targetUsername?: string;
   email?: string;

@@ -9,6 +9,7 @@ public class GroupMemberDto {
     private String avatarUrl;
     private String role;
     private Boolean isOnline;
+    private String presenceStatus;
     private LocalDateTime lastSeen;
     private LocalDateTime joinedAt;
 
@@ -17,12 +18,19 @@ public class GroupMemberDto {
 
     public GroupMemberDto(Long id, String username, String fullName, String avatarUrl,
                           String role, Boolean isOnline, LocalDateTime lastSeen, LocalDateTime joinedAt) {
+        this(id, username, fullName, avatarUrl, role, isOnline, Boolean.TRUE.equals(isOnline) ? "ONLINE" : "OFFLINE", lastSeen, joinedAt);
+    }
+
+    public GroupMemberDto(Long id, String username, String fullName, String avatarUrl,
+                          String role, Boolean isOnline, String presenceStatus,
+                          LocalDateTime lastSeen, LocalDateTime joinedAt) {
         this.id = id;
         this.username = username;
         this.fullName = fullName;
         this.avatarUrl = avatarUrl;
         this.role = role;
         this.isOnline = isOnline;
+        this.presenceStatus = presenceStatus;
         this.lastSeen = lastSeen;
         this.joinedAt = joinedAt;
     }
@@ -73,6 +81,14 @@ public class GroupMemberDto {
 
     public void setIsOnline(Boolean isOnline) {
         this.isOnline = isOnline;
+    }
+
+    public String getPresenceStatus() {
+        return presenceStatus;
+    }
+
+    public void setPresenceStatus(String presenceStatus) {
+        this.presenceStatus = presenceStatus;
     }
 
     public LocalDateTime getLastSeen() {

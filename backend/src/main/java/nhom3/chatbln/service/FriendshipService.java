@@ -335,7 +335,8 @@ public class FriendshipService {
                             friend.getUsername(),
                             friend.getFullName(),
                             friend.getAvatarUrl(),
-                            friend.getIsOnline(),
+                            friend.getEffectiveIsOnline(),
+                            friend.getEffectivePresenceStatus(),
                             friend.getLastSeen()
                     );
                 })

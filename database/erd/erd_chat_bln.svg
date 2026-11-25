@@ -41,15 +41,15 @@
   <text x="393" y="218" text-anchor="middle" class="edge-lbl">1 : N (addressee)</text>
 
   <!-- 2. users -> friend_request_logs (requester & addressee, max 5/day) -->
-  <path d="M 124 538 L 124 596" class="edge"/>
+  <path d="M 124 566 L 124 596" class="edge"/>
   <circle cx="124" cy="587" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
   <path d="M 118 596 L 124 589 L 130 596" class="edge"/>
-  <text x="86" y="571" text-anchor="middle" class="edge-lbl">1 : N (req)</text>
+  <text x="86" y="583" text-anchor="middle" class="edge-lbl">1 : N (req)</text>
 
-  <path d="M 248 538 L 248 596" class="edge"/>
+  <path d="M 248 566 L 248 596" class="edge"/>
   <circle cx="248" cy="587" r="3.5" fill="#fff" stroke="#475569" stroke-width="1.6"/>
   <path d="M 242 596 L 248 589 L 254 596" class="edge"/>
-  <text x="288" y="571" text-anchor="middle" class="edge-lbl">1 : N (addr)</text>
+  <text x="288" y="583" text-anchor="middle" class="edge-lbl">1 : N (addr)</text>
 
   <!-- 3. users -> conversations (created_by) -->
   <path d="M 336 392 L 450 438" class="edge"/>
@@ -92,7 +92,7 @@
 
   <!-- ==================== 1. TABLE: users ==================== -->
   <g transform="translate(36, 92)">
-    <rect width="300" height="446" class="card"/>
+    <rect width="300" height="474" class="card"/>
     <path d="M0 10 Q0 0 10 0 L290 0 Q300 0 300 10 L300 36 L0 36 Z" class="hdr-user"/>
     <text x="14" y="23" class="hdr-text">1. users</text>
     <g transform="translate(14, 58)">
@@ -107,9 +107,10 @@
       <text y="224" class="col">    bio</text><text x="272" y="224" class="type">VARCHAR(300)</text>
       <text y="252" class="col">    avatar_url</text><text x="272" y="252" class="type">MEDIUMTEXT</text>
       <text y="280" class="col">    is_online</text><text x="272" y="280" class="type">BOOLEAN</text>
-      <text y="308" class="col">    last_seen</text><text x="272" y="308" class="type">DATETIME(3)</text>
-      <text y="336" class="col">    created_at</text><text x="272" y="336" class="type">DATETIME(3)</text>
-      <text y="364" class="col">    updated_at</text><text x="272" y="364" class="type">DATETIME(3)</text>
+      <text y="308" class="col">    presence_status</text><text x="272" y="308" class="type">VARCHAR(20)</text>
+      <text y="336" class="col">    last_seen</text><text x="272" y="336" class="type">DATETIME(3)</text>
+      <text y="364" class="col">    created_at</text><text x="272" y="364" class="type">DATETIME(3)</text>
+      <text y="392" class="col">    updated_at</text><text x="272" y="392" class="type">DATETIME(3)</text>
     </g>
   </g>
 

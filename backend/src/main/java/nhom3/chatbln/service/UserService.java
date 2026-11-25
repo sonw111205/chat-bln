@@ -1,5 +1,6 @@
 package nhom3.chatbln.service;
 
+import nhom3.chatbln.dto.PresenceEvent;
 import nhom3.chatbln.dto.UpdateProfileRequest;
 import nhom3.chatbln.dto.UserProfileResponse;
 import nhom3.chatbln.dto.UserSearchResponse;
@@ -8,9 +9,11 @@ import nhom3.chatbln.entity.FriendshipStatus;
 import nhom3.chatbln.entity.User;
 import nhom3.chatbln.repository.FriendshipRepository;
 import nhom3.chatbln.repository.UserRepository;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -18,10 +21,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public UserService(UserRepository userRepository, FriendshipRepository friendshipRepository) {
+    public UserService(
+            UserRepository userRepository,
+            FriendshipRepository friendshipRepository,
+            SimpMessagingTemplate messagingTemplate
+    ) {
         this.userRepository = userRepository;
         this.friendshipRepository = friendshipRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +84,32 @@ public class UserService {
         return toProfileResponse(saved);
     }
 
+    @Transactional
+    public UserProfileResponse updatePresenceStatus(String username, String rawStatus) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng"));
+
+        String normalized = User.normalizePresenceStatus(rawStatus);
+        user.setPresenceStatus(normalized);
+        user.setLastSeen(LocalDateTime.now());
+        if (!"OFFLINE".equals(normalized)) {
+            user.setIsOnline(true);
+        }
+
+        User saved = userRepository.save(user);
+        messagingTemplate.convertAndSend(
+                "/topic/presence",
+                new PresenceEvent(
+                        saved.getId(),
+                        saved.getUsername(),
+                        saved.getEffectiveIsOnline(),
+                        saved.getEffectivePresenceStatus(),
+                        saved.getLastSeen()
+                )
+        );
+        return toProfileResponse(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<UserSearchResponse> searchUsers(
             String currentUsername, String keyword) {
@@ -109,7 +144,8 @@ public class UserService {
                             user.getUsername(),
                             user.getFullName(),
                             user.getAvatarUrl(),
-                            user.getIsOnline(),
+                            user.getEffectiveIsOnline(),
+                            user.getEffectivePresenceStatus(),
                             isFriend,
                             status
                     );
@@ -128,7 +164,8 @@ public class UserService {
                 user.getDob(),
                 user.getBio(),
                 user.getAvatarUrl(),
-                user.getIsOnline(),
+                user.getEffectiveIsOnline(),
+                user.getPresenceStatus(),
                 user.getLastSeen()
         );
     }

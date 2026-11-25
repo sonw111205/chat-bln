@@ -92,12 +92,19 @@ public class AuthService {
         user.setDob(request.getDob());
         user.setBio(request.getBio() != null && !request.getBio().isBlank() ? request.getBio().trim() : null);
         user.setIsOnline(true);
+        user.setPresenceStatus("ONLINE");
         user.setLastSeen(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);
         messagingTemplate.convertAndSend(
                 "/topic/presence",
-                new PresenceEvent(savedUser.getId(), savedUser.getUsername(), true, savedUser.getLastSeen())
+                new PresenceEvent(
+                        savedUser.getId(),
+                        savedUser.getUsername(),
+                        savedUser.getEffectiveIsOnline(),
+                        savedUser.getEffectivePresenceStatus(),
+                        savedUser.getLastSeen()
+                )
         );
         String token = jwtService.generateToken(savedUser.getUsername());
 
@@ -135,19 +142,25 @@ public class AuthService {
 
         user.setIsOnline(true);
         user.setLastSeen(LocalDateTime.now());
-        userRepository.save(user);
+        User saved = userRepository.save(user);
 
         messagingTemplate.convertAndSend(
                 "/topic/presence",
-                new PresenceEvent(user.getId(), user.getUsername(), true, user.getLastSeen())
+                new PresenceEvent(
+                        saved.getId(),
+                        saved.getUsername(),
+                        saved.getEffectiveIsOnline(),
+                        saved.getEffectivePresenceStatus(),
+                        saved.getLastSeen()
+                )
         );
 
-        String token = jwtService.generateToken(user.getUsername());
+        String token = jwtService.generateToken(saved.getUsername());
 
         return new AuthResponse(
-                user.getId(),
-                user.getUsername(),
-                user.getFullName(),
+                saved.getId(),
+                saved.getUsername(),
+                saved.getFullName(),
                 token
         );
     }
@@ -157,10 +170,16 @@ public class AuthService {
         userRepository.findByUsername(username).ifPresent(user -> {
             user.setIsOnline(false);
             user.setLastSeen(LocalDateTime.now());
-            userRepository.save(user);
+            User saved = userRepository.save(user);
             messagingTemplate.convertAndSend(
                     "/topic/presence",
-                    new PresenceEvent(user.getId(), user.getUsername(), false, user.getLastSeen())
+                    new PresenceEvent(
+                            saved.getId(),
+                            saved.getUsername(),
+                            false,
+                            "OFFLINE",
+                            saved.getLastSeen()
+                    )
             );
         });
     }
