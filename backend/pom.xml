@@ -10,7 +10,7 @@
     </parent>
     <groupId>nhom3</groupId>
     <artifactId>chat-bln</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.1</version>
     <name>chat-bln</name>
     <description>chat-bln</description>
 
