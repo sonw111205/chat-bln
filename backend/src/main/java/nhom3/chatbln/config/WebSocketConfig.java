@@ -20,7 +20,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("http://localhost:4200", "http://127.0.0.1:4200", "http://*:4200")
+                .setAllowedOriginPatterns("http://*", "https://*")
                 .withSockJS();
 
         registry.addEndpoint("/ws-native")
