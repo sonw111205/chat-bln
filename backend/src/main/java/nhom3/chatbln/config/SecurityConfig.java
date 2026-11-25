@@ -47,7 +47,7 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health", "/api/auth/**", "/ws/**", "/uploads/**").permitAll()
+                        .requestMatchers("/api/health", "/api/auth/**", "/ws/**", "/ws-native/**", "/uploads/**").permitAll()
                         .anyRequest().authenticated()
                 )
 
