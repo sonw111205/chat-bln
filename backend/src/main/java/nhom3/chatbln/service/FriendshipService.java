@@ -1,11 +1,13 @@
 package nhom3.chatbln.service;
 
 import nhom3.chatbln.dto.FriendResponse;
+import nhom3.chatbln.dto.FriendshipEventDto;
 import nhom3.chatbln.entity.Friendship;
 import nhom3.chatbln.entity.FriendshipStatus;
 import nhom3.chatbln.entity.User;
 import nhom3.chatbln.repository.FriendshipRepository;
 import nhom3.chatbln.repository.UserRepository;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,13 +18,16 @@ public class FriendshipService {
 
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public FriendshipService(
             FriendshipRepository friendshipRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            SimpMessagingTemplate messagingTemplate
     ) {
         this.friendshipRepository = friendshipRepository;
         this.userRepository = userRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     /**
@@ -88,7 +93,9 @@ public class FriendshipService {
         friendship.setAddressee(addressee);
         friendship.setStatus(FriendshipStatus.PENDING);
 
-        return friendshipRepository.save(friendship);
+        Friendship saved = friendshipRepository.save(friendship);
+        broadcastFriendshipEvent("FRIEND_REQUESTED", requester.getId(), requester.getUsername(), addressee.getId(), addressee.getUsername());
+        return saved;
     }
 
     /**
@@ -116,7 +123,16 @@ public class FriendshipService {
 
         friendship.setStatus(FriendshipStatus.ACCEPTED);
 
-        return friendshipRepository.save(friendship);
+        Friendship saved = friendshipRepository.save(friendship);
+        User requester = saved.getRequester();
+        broadcastFriendshipEvent(
+                "FRIEND_ACCEPTED",
+                currentUser.getId(),
+                currentUser.getUsername(),
+                requester != null ? requester.getId() : null,
+                requester != null ? requester.getUsername() : null
+        );
+        return saved;
     }
 
     /**
@@ -144,7 +160,60 @@ public class FriendshipService {
 
         friendship.setStatus(FriendshipStatus.REJECTED);
 
-        return friendshipRepository.save(friendship);
+        Friendship saved = friendshipRepository.save(friendship);
+        User requester = saved.getRequester();
+        broadcastFriendshipEvent(
+                "FRIEND_REJECTED",
+                currentUser.getId(),
+                currentUser.getUsername(),
+                requester != null ? requester.getId() : null,
+                requester != null ? requester.getUsername() : null
+        );
+        return saved;
+    }
+
+    /**
+     * Hủy kết bạn (xóa tư cách bạn bè, đưa về trạng thái chưa kết bạn và cho phép kết bạn lại).
+     */
+    @Transactional
+    public void unfriend(String currentUsername, Long targetUserId) {
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+
+        User targetUser = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng"));
+
+        Long actorId = currentUser.getId();
+        String actorUsername = currentUser.getUsername();
+        Long otherId = targetUser.getId();
+        String otherUsername = targetUser.getUsername();
+
+        if (actorId.equals(otherId)) {
+            throw new IllegalArgumentException("Thao tác không hợp lệ");
+        }
+
+        int deleted = friendshipRepository.deleteBetweenUsers(actorId, otherId);
+        if (deleted == 0) {
+            throw new IllegalArgumentException("Hai người hiện không ở trong danh sách bạn bè");
+        }
+
+        broadcastFriendshipEvent("UNFRIENDED", actorId, actorUsername, otherId, otherUsername);
+    }
+
+    private void broadcastFriendshipEvent(
+            String type,
+            Long actorId,
+            String actorUsername,
+            Long targetId,
+            String targetUsername
+    ) {
+        FriendshipEventDto event = new FriendshipEventDto(type, actorId, targetId);
+        if (actorUsername != null && !actorUsername.isBlank()) {
+            messagingTemplate.convertAndSend("/topic/friendships/" + actorUsername, event);
+        }
+        if (targetUsername != null && !targetUsername.isBlank()) {
+            messagingTemplate.convertAndSend("/topic/friendships/" + targetUsername, event);
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import nhom3.chatbln.dto.ConversationItemResponse;
 import nhom3.chatbln.dto.ConversationResponse;
 import nhom3.chatbln.dto.CreateGroupConversationRequest;
 import nhom3.chatbln.dto.CreatePrivateConversationRequest;
+import nhom3.chatbln.dto.GroupMemberDto;
 import nhom3.chatbln.service.ConversationService;
 
 import jakarta.validation.Valid;
@@ -62,6 +63,17 @@ public class ConversationController {
                 );
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{conversationId}/members")
+    public ResponseEntity<List<GroupMemberDto>> getConversationMembers(
+            @PathVariable Long conversationId,
+            Authentication authentication) {
+
+        List<GroupMemberDto> members =
+                conversationService.getConversationMembers(authentication.getName(), conversationId);
+
+        return ResponseEntity.ok(members);
     }
 
     @DeleteMapping("/{conversationId}")

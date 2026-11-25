@@ -2,6 +2,7 @@ package nhom3.chatbln.service;
 
 import nhom3.chatbln.dto.ConversationItemResponse;
 import nhom3.chatbln.dto.ConversationResponse;
+import nhom3.chatbln.dto.GroupMemberDto;
 import nhom3.chatbln.entity.*;
 import nhom3.chatbln.repository.*;
 
@@ -61,9 +62,15 @@ public class ConversationService {
             java.time.LocalDate dob = null;
             String bio = null;
             LocalDateTime lastSeen = null;
+            Boolean isFriend = null;
+            String friendshipStatus = null;
+            List<GroupMemberDto> groupMembers = null;
+            Integer memberCount = null;
+
+            List<ConversationMember> allMembers = memberRepository.findByConversation_Id(conv.getId());
+            memberCount = allMembers.size();
 
             if (conv.getType() == ConversationType.PRIVATE) {
-                List<ConversationMember> allMembers = memberRepository.findByConversation_Id(conv.getId());
                 for (ConversationMember other : allMembers) {
                     if (!other.getUser().getId().equals(currentUser.getId())) {
                         User friend = other.getUser();
@@ -78,9 +85,23 @@ public class ConversationService {
                         dob = friend.getDob();
                         bio = friend.getBio();
                         lastSeen = friend.getLastSeen();
+
+                        List<Friendship> relations = friendshipRepository
+                                .findByRequester_IdAndAddressee_IdOrRequester_IdAndAddressee_Id(
+                                        currentUser.getId(), friend.getId(),
+                                        friend.getId(), currentUser.getId()
+                                );
+                        boolean accepted = relations.stream()
+                                .anyMatch(f -> f.getStatus() == FriendshipStatus.ACCEPTED);
+                        boolean pending = !accepted && relations.stream()
+                                .anyMatch(f -> f.getStatus() == FriendshipStatus.PENDING);
+                        isFriend = accepted;
+                        friendshipStatus = accepted ? "ACCEPTED" : (pending ? "PENDING" : null);
                         break;
                     }
                 }
+            } else {
+                groupMembers = mapSortedGroupMembers(conv, allMembers);
             }
 
             List<Message> latestList = messageRepository.findLatestMessagesVisibleToUser(
@@ -123,6 +144,10 @@ public class ConversationService {
                     (conv.getCreatedBy() != null && conv.getCreatedBy().getId().equals(currentUser.getId()))
             );
             itemResp.setCurrentUserRole(isCreatorAdmin ? "ADMIN" : cm.getRole().name());
+            itemResp.setMemberCount(memberCount);
+            itemResp.setMembers(groupMembers);
+            itemResp.setIsFriend(isFriend);
+            itemResp.setFriendshipStatus(friendshipStatus);
             result.add(itemResp);
         }
 
@@ -132,6 +157,50 @@ public class ConversationService {
         ));
 
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<GroupMemberDto> getConversationMembers(String currentUsername, Long conversationId) {
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+
+        Conversation conv = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cuộc hội thoại"));
+
+        boolean isMember = memberRepository.existsByConversation_IdAndUser_Id(conversationId, currentUser.getId());
+        if (!isMember) {
+            throw new IllegalArgumentException("Bạn không phải thành viên của cuộc hội thoại này");
+        }
+
+        List<ConversationMember> allMembers = memberRepository.findByConversation_Id(conversationId);
+        return mapSortedGroupMembers(conv, allMembers);
+    }
+
+    private List<GroupMemberDto> mapSortedGroupMembers(Conversation conv, List<ConversationMember> allMembers) {
+        Long creatorId = conv.getCreatedBy() != null ? conv.getCreatedBy().getId() : null;
+        List<GroupMemberDto> dtos = new ArrayList<>();
+        for (ConversationMember m : allMembers) {
+            User u = m.getUser();
+            if (u == null) continue;
+            boolean isAdmin = m.getRole() == ConversationMemberRole.ADMIN ||
+                    (creatorId != null && creatorId.equals(u.getId()));
+            dtos.add(new GroupMemberDto(
+                    u.getId(),
+                    u.getUsername(),
+                    u.getFullName(),
+                    u.getAvatarUrl(),
+                    isAdmin ? "ADMIN" : "MEMBER",
+                    Boolean.TRUE.equals(u.getIsOnline()),
+                    u.getLastSeen(),
+                    m.getJoinedAt()
+            ));
+        }
+        dtos.sort(Comparator
+                .comparing((GroupMemberDto d) -> !"ADMIN".equalsIgnoreCase(d.getRole()))
+                .thenComparing(d -> !Boolean.TRUE.equals(d.getIsOnline()))
+                .thenComparing(d -> (d.getFullName() != null ? d.getFullName() : d.getUsername()).toLowerCase())
+        );
+        return dtos;
     }
 
     @Transactional

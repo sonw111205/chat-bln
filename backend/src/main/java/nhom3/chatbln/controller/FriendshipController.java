@@ -113,4 +113,17 @@ public class FriendshipController {
 
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/{targetUserId}")
+    public ResponseEntity<java.util.Map<String, Object>> unfriend(
+            @PathVariable Long targetUserId,
+            Authentication authentication) {
+
+        friendshipService.unfriend(authentication.getName(), targetUserId);
+
+        return ResponseEntity.ok(java.util.Map.of(
+                "unfriended", true,
+                "targetUserId", targetUserId
+        ));
+    }
 }

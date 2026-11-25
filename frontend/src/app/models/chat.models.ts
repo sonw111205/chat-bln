@@ -75,6 +75,23 @@ export interface ConversationResponse {
   createdAt: string;
 }
 
+export interface GroupMemberDto {
+  id: number;
+  username: string;
+  fullName?: string;
+  avatarUrl?: string;
+  role: 'ADMIN' | 'MEMBER' | string;
+  isOnline?: boolean;
+  lastSeen?: string;
+  joinedAt?: string;
+}
+
+export interface FriendshipEventDto {
+  type: 'FRIEND_REQUESTED' | 'FRIEND_ACCEPTED' | 'FRIEND_REJECTED' | 'UNFRIENDED' | string;
+  actorUserId: number;
+  targetUserId: number;
+}
+
 export interface ConversationItemResponse {
   id: number;
   name?: string;
@@ -94,6 +111,10 @@ export interface ConversationItemResponse {
   lastMessageSenderUsername?: string;
   lastMessageTime?: string;
   currentUserRole?: 'ADMIN' | 'MEMBER' | string;
+  memberCount?: number;
+  members?: GroupMemberDto[];
+  isFriend?: boolean;
+  friendshipStatus?: string | null;
 }
 
 export type MessageDeleteMode = 'FOR_ME' | 'FOR_EVERYONE';

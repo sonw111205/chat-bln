@@ -5,7 +5,15 @@ import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ChatService } from '../../services/chat.service';
 import { WebSocketService } from '../../services/websocket.service';
-import { DeleteMessagesResponse, MessageDeleteMode, MessageDto, PresenceEvent, UserSearchResponse } from '../../models/chat.models';
+import {
+  DeleteMessagesResponse,
+  FriendshipEventDto,
+  GroupMemberDto,
+  MessageDeleteMode,
+  MessageDto,
+  PresenceEvent,
+  UserSearchResponse
+} from '../../models/chat.models';
 // @ts-ignore
 import { Picker } from 'emoji-mart';
 // @ts-ignore
@@ -54,6 +62,10 @@ export interface Conversation {
   isBlocked?: boolean;
   isGroup?: boolean;
   currentUserRole?: string;
+  memberCount?: number;
+  groupMembers?: GroupMemberDto[];
+  isFriend?: boolean;
+  friendshipStatus?: string | null;
   members?: string[];
   gender: 'Nam' | 'Nữ' | 'Khác';
   dob: string;
@@ -286,6 +298,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.wsService.subscribe(`/topic/users/${this.currentUser.username}/deletions`, (ev: DeleteMessagesResponse) => {
         this.handleMessageDeletionEvent(ev);
       });
+      this.wsService.subscribe(`/topic/friendships/${this.currentUser.username}`, (ev: FriendshipEventDto) => {
+        this.handleFriendshipEvent(ev);
+      });
       this.wsService.subscribe('/topic/presence', (ev: PresenceEvent) => {
         this.handlePresenceEvent(ev);
       });
@@ -416,6 +431,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         conv.online = !!ev.isOnline;
         conv.statusText = statusText;
         changed = true;
+      } else if (conv.isGroup && conv.groupMembers?.length) {
+        for (const m of conv.groupMembers) {
+          if (m.id === ev.userId) {
+            m.isOnline = !!ev.isOnline;
+            m.lastSeen = ev.lastSeen || m.lastSeen;
+            changed = true;
+          }
+        }
       }
     }
 
@@ -649,14 +672,18 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               avatar: item.avatarUrl || '/avatars/default-avatar.svg',
               online: !!item.isOnline,
               statusText: item.type === 'GROUP'
-                ? 'Nhóm trò chuyện'
+                ? `${item.memberCount || item.members?.length || existing?.groupMembers?.length || 1} thành viên`
                 : this.formatPresenceStatus(item.isOnline, item.lastSeen),
               unreadCount: existing?.unreadCount || 0,
-              isPinned: existing?.isPinned,
+              isPinned: existing?.isMuted ? existing.isPinned : existing?.isPinned,
               isMuted: existing?.isMuted,
               isBlocked: existing?.isBlocked,
               isGroup: item.type === 'GROUP',
               currentUserRole: item.currentUserRole || existing?.currentUserRole,
+              memberCount: item.memberCount ?? item.members?.length ?? existing?.memberCount,
+              groupMembers: item.members || existing?.groupMembers || [],
+              isFriend: item.type === 'PRIVATE' ? (item.isFriend ?? true) : undefined,
+              friendshipStatus: item.friendshipStatus ?? null,
               gender: (item.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác',
               dob: item.dob || '',
               phone: item.phone || '',
@@ -1072,6 +1099,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     if (this.authService.getToken()) {
       this.subscribeConversationTopic(chat);
+      if (chat.isGroup) {
+        this.loadGroupMembers(chat);
+      }
       this.chatService.getMessages(chat.id).subscribe({
         next: res => {
           chat.messages = (res.messages || []).map(m => this.mapBackendMessage(m));
@@ -1164,7 +1194,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   // Gửi tin nhắn mới
   sendMessage() {
     const text = this.newMessageText.trim();
-    if (!text || !this.activeChat || this.activeChat.isBlocked) return;
+    if (!text || !this.activeChat || this.activeChat.isBlocked || this.isUnfriendedPrivateChat(this.activeChat)) return;
 
     if (this.authService.getToken()) {
       const targetChat = this.activeChat;
@@ -1552,10 +1582,11 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           };
           this.conversations.unshift(groupConv);
           this.subscribeConversationTopic(groupConv);
-          this.showCreateGroupModal = false;
-          this.activeTab = 'messages';
-          this.selectChat(groupConv);
-          this.chatService.sendMessage(res.id, `Đã tạo nhóm "${name}".`).subscribe({
+              this.showCreateGroupModal = false;
+              this.activeTab = 'messages';
+              this.selectChat(groupConv);
+              this.loadGroupMembers(groupConv);
+              this.chatService.sendMessage(res.id, `Đã tạo nhóm "${name}".`).subscribe({
             next: dto => {
               if (!groupConv.messages.some(m => m.id === dto.id)) {
                 groupConv.messages.push(this.mapBackendMessage(dto));
@@ -1832,6 +1863,139 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.activeChat.isBlocked = !this.activeChat.isBlocked;
     this.showEmojiPicker = false;
     this.saveUserConversations();
+  }
+
+  // ================= THÀNH VIÊN NHÓM & HỦY KẾT BẠN / KẾT BẠN LẠI =================
+
+  private handleFriendshipEvent(_ev: FriendshipEventDto): void {
+    this.loadReceivedFriendRequests();
+    this.loadUserConversations(this.currentUser.username, false);
+    if (this.showAddFriendModal && this.friendSearchKeyword.trim()) {
+      this.searchUsersForFriend();
+    }
+  }
+
+  loadGroupMembers(chat: Conversation): void {
+    if (!chat.isGroup || !this.authService.getToken()) return;
+    this.chatService.getConversationMembers(chat.id).subscribe({
+      next: members => {
+        chat.groupMembers = members || [];
+        chat.memberCount = chat.groupMembers.length;
+        chat.statusText = `${chat.memberCount} thành viên`;
+        this.syncView();
+      },
+      error: () => {}
+    });
+  }
+
+  isUnfriendedPrivateChat(chat: Conversation | null): boolean {
+    return !!chat && !chat.isGroup && chat.isFriend === false;
+  }
+
+  isCurrentUserMember(member: GroupMemberDto): boolean {
+    return (member.username || '').toLowerCase() === this.currentUser.username.toLowerCase();
+  }
+
+  isMemberAlreadyFriend(memberId: number): boolean {
+    return this.contacts.some(c => c.id === memberId);
+  }
+
+  interactWithGroupMember(member: GroupMemberDto): void {
+    if (this.isCurrentUserMember(member)) return;
+    const matchedContact = this.contacts.find(c => c.id === member.id);
+    if (matchedContact) {
+      this.selectContact(matchedContact);
+      return;
+    }
+    this.sendFriendRequestFromChat(member.id, member.fullName || member.username);
+  }
+
+  unfriendContact(contact: Contact, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (!confirm(`Hủy kết bạn với "${contact.name}"? Hai bạn sẽ trở về trạng thái chưa kết bạn và có thể kết bạn lại bất cứ lúc nào.`)) {
+      return;
+    }
+
+    if (this.authService.getToken()) {
+      this.chatService.unfriend(contact.id).subscribe({
+        next: () => {
+          this.contacts = this.contacts.filter(c => c.id !== contact.id);
+          for (const conv of this.conversations) {
+            if (!conv.isGroup && conv.targetUserId === contact.id) {
+              conv.isFriend = false;
+              conv.friendshipStatus = null;
+            }
+          }
+          this.showToast(`Đã hủy kết bạn với ${contact.name}.`);
+          this.syncView();
+        },
+        error: err => {
+          this.showToast(err?.error?.message || 'Không thể hủy kết bạn lúc này.');
+          this.syncView();
+        }
+      });
+      return;
+    }
+
+    const targetUsername = contact.department.replace(/^@/, '').toLowerCase();
+    const myUsername = this.currentUser.username.toLowerCase();
+    const myFriends = this.getFriendUsernames(myUsername).filter(u => u.toLowerCase() !== targetUsername);
+    localStorage.setItem(this.getFriendsStorageKey(myUsername), JSON.stringify(myFriends));
+    this.loadUserContacts(this.currentUser.username);
+    this.showToast(`Đã hủy kết bạn với ${contact.name}.`);
+    this.syncView();
+  }
+
+  unfriendActiveChat(): void {
+    if (!this.activeChat || this.activeChat.isGroup || !this.activeChat.targetUserId) return;
+    const targetId = this.activeChat.targetUserId;
+    const targetName = this.activeChat.name;
+    if (!confirm(`Hủy kết bạn với "${targetName}"? Lịch sử tin nhắn vẫn được giữ lại và bạn có thể kết bạn lại sau.`)) {
+      return;
+    }
+
+    if (this.authService.getToken()) {
+      this.chatService.unfriend(targetId).subscribe({
+        next: () => {
+          this.contacts = this.contacts.filter(c => c.id !== targetId);
+          for (const conv of this.conversations) {
+            if (!conv.isGroup && conv.targetUserId === targetId) {
+              conv.isFriend = false;
+              conv.friendshipStatus = null;
+            }
+          }
+          this.showEmojiPicker = false;
+          this.showMediaMenu = false;
+          this.showToast(`Đã hủy kết bạn với ${targetName}.`);
+          this.syncView();
+        },
+        error: err => {
+          this.showToast(err?.error?.message || 'Không thể hủy kết bạn lúc này.');
+          this.syncView();
+        }
+      });
+    }
+  }
+
+  sendFriendRequestFromChat(targetUserId?: number, displayName?: string): void {
+    if (!targetUserId || !this.authService.getToken()) return;
+    this.chatService.sendFriendRequest(targetUserId).subscribe({
+      next: () => {
+        for (const conv of this.conversations) {
+          if (!conv.isGroup && conv.targetUserId === targetUserId) {
+            conv.friendshipStatus = 'PENDING';
+          }
+        }
+        this.showToast(`Đã gửi lời mời kết bạn tới ${displayName || 'người dùng'}!`);
+        this.syncView();
+      },
+      error: err => {
+        this.showToast(err?.error?.message || 'Không thể gửi lời mời kết bạn.');
+        this.syncView();
+      }
+    });
   }
 
   onKeyDown(event: KeyboardEvent) {

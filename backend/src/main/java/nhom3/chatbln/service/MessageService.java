@@ -14,6 +14,7 @@ import nhom3.chatbln.entity.Message;
 import nhom3.chatbln.entity.User;
 import nhom3.chatbln.repository.ConversationMemberRepository;
 import nhom3.chatbln.repository.ConversationRepository;
+import nhom3.chatbln.repository.FriendshipRepository;
 import nhom3.chatbln.repository.HiddenMessageRepository;
 import nhom3.chatbln.repository.MessageRepository;
 import nhom3.chatbln.repository.UserRepository;
@@ -38,6 +39,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final ConversationMemberRepository memberRepository;
+    private final FriendshipRepository friendshipRepository;
     private final HiddenMessageRepository hiddenMessageRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
@@ -45,12 +47,14 @@ public class MessageService {
     public MessageService(MessageRepository messageRepository,
                           ConversationRepository conversationRepository,
                           ConversationMemberRepository memberRepository,
+                          FriendshipRepository friendshipRepository,
                           HiddenMessageRepository hiddenMessageRepository,
                           UserRepository userRepository,
                           SimpMessagingTemplate messagingTemplate) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
+        this.friendshipRepository = friendshipRepository;
         this.hiddenMessageRepository = hiddenMessageRepository;
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
@@ -121,6 +125,20 @@ public class MessageService {
         boolean isMember = memberRepository.existsByConversation_IdAndUser_Id(conversationId, sender.getId());
         if (!isMember) {
             throw new IllegalArgumentException("Bạn không phải thành viên của cuộc hội thoại này");
+        }
+
+        List<ConversationMember> convMembers = memberRepository.findByConversation_Id(conversationId);
+        if (conversation.getType() == ConversationType.PRIVATE) {
+            for (ConversationMember cm : convMembers) {
+                if (cm.getUser() != null && !cm.getUser().getId().equals(sender.getId())) {
+                    if (!friendshipRepository.areFriends(sender.getId(), cm.getUser().getId())) {
+                        throw new IllegalArgumentException(
+                                "Hai bạn hiện không còn là bạn bè. Vui lòng kết bạn lại để tiếp tục nhắn tin."
+                        );
+                    }
+                    break;
+                }
+            }
         }
 
         Message message = new Message();

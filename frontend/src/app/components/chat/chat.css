@@ -1681,3 +1681,83 @@
 .delete-mode-btn.danger:hover:not(:disabled) {
   background: rgba(220, 38, 38, 0.16);
 }
+
+/* ================= GROUP MEMBERS LIST & UNFRIEND / RE-FRIEND ================= */
+.group-members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.group-member-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--sys-border);
+}
+
+.group-member-row:last-child {
+  border-bottom: none;
+}
+
+.member-self-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--sys-text-tertiary);
+}
+
+.member-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: var(--sys-surface-3);
+  color: var(--sys-text-secondary);
+}
+
+.member-role-badge.admin {
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+}
+
+.unfriended-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--sys-surface-2);
+  border-top: 1px solid var(--sys-border);
+  color: var(--sys-text-secondary);
+}
+
+.danger-icon-btn {
+  color: var(--sys-danger);
+}
+
+.danger-icon-btn:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--sys-danger);
+}
+
+.accent-action-row {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--sys-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--sys-border);
+  cursor: pointer;
+}
+

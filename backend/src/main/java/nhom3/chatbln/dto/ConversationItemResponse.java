@@ -2,6 +2,7 @@ package nhom3.chatbln.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class ConversationItemResponse {
     private Long id;
@@ -22,6 +23,10 @@ public class ConversationItemResponse {
     private String lastMessageSenderUsername;
     private LocalDateTime lastMessageTime;
     private String currentUserRole;
+    private Integer memberCount;
+    private List<GroupMemberDto> members;
+    private Boolean isFriend;
+    private String friendshipStatus;
 
     public ConversationItemResponse() {
     }
@@ -143,5 +148,37 @@ public class ConversationItemResponse {
 
     public void setCurrentUserRole(String currentUserRole) {
         this.currentUserRole = currentUserRole;
+    }
+
+    public Integer getMemberCount() {
+        return memberCount;
+    }
+
+    public void setMemberCount(Integer memberCount) {
+        this.memberCount = memberCount;
+    }
+
+    public List<GroupMemberDto> getMembers() {
+        return members;
+    }
+
+    public void setMembers(List<GroupMemberDto> members) {
+        this.members = members;
+    }
+
+    public Boolean getIsFriend() {
+        return isFriend;
+    }
+
+    public void setIsFriend(Boolean isFriend) {
+        this.isFriend = isFriend;
+    }
+
+    public String getFriendshipStatus() {
+        return friendshipStatus;
+    }
+
+    public void setFriendshipStatus(String friendshipStatus) {
+        this.friendshipStatus = friendshipStatus;
     }
 }

@@ -8,6 +8,7 @@ import {
   DeleteMessagesResponse,
   FriendResponse,
   FriendshipResponse,
+  GroupMemberDto,
   MessageDeleteMode,
   MessageDto,
   MessageHistoryResponse,
@@ -52,6 +53,12 @@ export class ChatService {
   deleteConversation(conversationId: number): Observable<{ deleted: boolean; conversationId: number }> {
     return this.http.delete<{ deleted: boolean; conversationId: number }>(
       `${environment.apiUrl}/conversations/${conversationId}`
+    );
+  }
+
+  getConversationMembers(conversationId: number): Observable<GroupMemberDto[]> {
+    return this.http.get<GroupMemberDto[]>(
+      `${environment.apiUrl}/conversations/${conversationId}/members`
     );
   }
 
@@ -134,6 +141,12 @@ export class ChatService {
     return this.http.put<FriendshipResponse>(
       `${environment.apiUrl}/friends/${friendshipId}/reject`,
       {}
+    );
+  }
+
+  unfriend(targetUserId: number): Observable<{ unfriended: boolean; targetUserId: number }> {
+    return this.http.delete<{ unfriended: boolean; targetUserId: number }>(
+      `${environment.apiUrl}/friends/${targetUserId}`
     );
   }
 

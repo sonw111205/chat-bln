@@ -7,14 +7,24 @@ public class UserSearchResponse {
     private String fullName;
     private String avatarUrl;
     private Boolean isOnline;
+    private Boolean isFriend;
+    private String friendshipStatus;
 
     public UserSearchResponse(Long id, String username, String fullName,
                               String avatarUrl, Boolean isOnline) {
+        this(id, username, fullName, avatarUrl, isOnline, false, null);
+    }
+
+    public UserSearchResponse(Long id, String username, String fullName,
+                              String avatarUrl, Boolean isOnline,
+                              Boolean isFriend, String friendshipStatus) {
         this.id = id;
         this.username = username;
         this.fullName = fullName;
         this.avatarUrl = avatarUrl;
         this.isOnline = isOnline;
+        this.isFriend = isFriend;
+        this.friendshipStatus = friendshipStatus;
     }
 
     public Long getId() {
@@ -35,5 +45,13 @@ public class UserSearchResponse {
 
     public Boolean getIsOnline() {
         return isOnline;
+    }
+
+    public Boolean getIsFriend() {
+        return isFriend;
+    }
+
+    public String getFriendshipStatus() {
+        return friendshipStatus;
     }
 }

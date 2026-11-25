@@ -204,9 +204,19 @@
           <div class="cell-title text-truncate">{{ contact.name }}</div>
           <div class="cell-subtitle text-truncate">{{ contact.department }}<ng-container *ngIf="contact.phone"> • {{ contact.phone }}</ng-container></div>
         </div>
-        <button type="button" class="sys-chip-btn sm flex-shrink-0" (click)="selectContact(contact); $event.stopPropagation()">
-          Nhắn tin
-        </button>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+          <button type="button" class="sys-chip-btn sm" (click)="selectContact(contact); $event.stopPropagation()">
+            Nhắn tin
+          </button>
+          <button
+            type="button"
+            class="sys-icon-btn sm danger-icon-btn"
+            title="Hủy kết bạn"
+            aria-label="Hủy kết bạn"
+            (click)="unfriendContact(contact, $event)">
+            <i class="bi bi-person-dash"></i>
+          </button>
+        </div>
       </div>
 
       <ng-container *ngIf="searchableNewUsers.length > 0">
@@ -487,6 +497,24 @@
         </div>
       </section>
 
+      <!-- Trạng thái chưa kết bạn / đã hủy kết bạn trong hội thoại 1-1 -->
+      <div *ngIf="isUnfriendedPrivateChat(activeChat)" class="unfriended-strip">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <i class="bi bi-person-exclamation flex-shrink-0"></i>
+          <span class="small">Hai bạn hiện không còn là bạn bè. Kết bạn lại để tiếp tục gửi tin nhắn.</span>
+        </div>
+        <button
+          *ngIf="activeChat.friendshipStatus !== 'PENDING'"
+          type="button"
+          class="sys-pill-btn primary sm flex-shrink-0"
+          (click)="sendFriendRequestFromChat(activeChat.targetUserId, activeChat.name)">
+          <i class="bi bi-person-plus me-1"></i>Kết bạn lại
+        </button>
+        <span *ngIf="activeChat.friendshipStatus === 'PENDING'" class="presence-chip flex-shrink-0">
+          Đã gửi lời mời
+        </span>
+      </div>
+
       <!-- Trạng thái chặn -->
       <div *ngIf="activeChat.isBlocked" class="blocked-strip">
         <span><i class="bi bi-slash-circle me-2"></i>Bạn đã chặn cuộc trò chuyện này.</span>
@@ -528,15 +556,15 @@
             class="sys-icon-btn"
             [class.active]="showMediaMenu"
             title="Chọn gửi ảnh hoặc gửi video"
-            [disabled]="activeChat.isBlocked || isUploadingMedia"
+            [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat) || isUploadingMedia"
             (click)="toggleMediaMenu()">
             <span *ngIf="isUploadingMedia" class="spinner-border spinner-border-sm"></span>
             <i *ngIf="!isUploadingMedia" class="bi bi-image"></i>
           </button>
-          <button type="button" class="sys-icon-btn" title="Đính kèm tệp tin" [disabled]="activeChat.isBlocked || isUploadingMedia" (click)="fileInput.click()">
+          <button type="button" class="sys-icon-btn" title="Đính kèm tệp tin" [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat) || isUploadingMedia" (click)="fileInput.click()">
             <i class="bi bi-paperclip"></i>
           </button>
-          <button type="button" class="sys-icon-btn" [class.active]="showEmojiPicker" title="Bảng biểu cảm Emoji" [disabled]="activeChat.isBlocked" (click)="toggleEmojiPicker()">
+          <button type="button" class="sys-icon-btn" [class.active]="showEmojiPicker" title="Bảng biểu cảm Emoji" [disabled]="activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)" (click)="toggleEmojiPicker()">
             <i class="bi bi-emoji-smile"></i>
           </button>
         </div>
@@ -546,8 +574,8 @@
             #composerInput
             type="text"
             class="composer-field"
-            [placeholder]="activeChat.isBlocked ? 'Đã chặn...' : (isUploadingMedia ? 'Đang tải tệp lên...' : 'Tin nhắn hoặc [Tên link](https://...)...')"
-            [disabled]="!!activeChat.isBlocked"
+            [placeholder]="activeChat.isBlocked ? 'Đã chặn...' : (isUnfriendedPrivateChat(activeChat) ? 'Kết bạn lại để gửi tin nhắn...' : (isUploadingMedia ? 'Đang tải tệp lên...' : 'Tin nhắn hoặc [Tên link](https://...)...'))"
+            [disabled]="!!activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)"
             [(ngModel)]="newMessageText"
             (keydown)="onKeyDown($event)">
         </div>
@@ -555,7 +583,7 @@
         <button
           type="button"
           class="composer-send-btn"
-          [disabled]="!newMessageText.trim() || !!activeChat.isBlocked"
+          [disabled]="!newMessageText.trim() || !!activeChat.isBlocked || isUnfriendedPrivateChat(activeChat)"
           (click)="sendMessage()"
           aria-label="Gửi tin nhắn">
           <i class="bi bi-arrow-up"></i>
@@ -626,6 +654,51 @@
         </div>
       </div>
 
+      <!-- Danh sách thành viên nhóm trò chuyện -->
+      <div class="inset-card" *ngIf="activeChat.isGroup">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="section-caption">Thành viên nhóm ({{ (activeChat.groupMembers || []).length || activeChat.memberCount || 0 }})</span>
+          <button type="button" class="sys-icon-btn sm" title="Làm mới danh sách" (click)="loadGroupMembers(activeChat)">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+
+        <div *ngIf="!activeChat.groupMembers || activeChat.groupMembers.length === 0" class="extra-small muted-text">
+          Đang tải danh sách thành viên...
+        </div>
+
+        <div *ngIf="activeChat.groupMembers && activeChat.groupMembers.length > 0" class="group-members-list">
+          <div *ngFor="let member of activeChat.groupMembers" class="group-member-row">
+            <div class="cell-avatar-wrap sm flex-shrink-0">
+              <img [src]="member.avatarUrl || '/avatars/default-avatar.svg'" [alt]="member.fullName || member.username" class="cell-avatar-sm">
+              <span *ngIf="member.isOnline" class="presence-dot sm"></span>
+            </div>
+
+            <div class="min-w-0 flex-grow-1">
+              <div class="d-flex align-items-center gap-1 min-w-0">
+                <span class="small fw-semibold text-truncate">{{ member.fullName || member.username }}</span>
+                <span *ngIf="isCurrentUserMember(member)" class="member-self-tag flex-shrink-0">(Bạn)</span>
+              </div>
+              <div class="d-flex align-items-center gap-1 flex-wrap">
+                <span class="cell-handle text-truncate">&#64;{{ member.username }}</span>
+                <span class="member-role-badge" [class.admin]="(member.role || '').toUpperCase() === 'ADMIN'">
+                  {{ (member.role || '').toUpperCase() === 'ADMIN' ? 'Quản trị viên' : 'Thành viên' }}
+                </span>
+              </div>
+            </div>
+
+            <button
+              *ngIf="!isCurrentUserMember(member)"
+              type="button"
+              class="sys-icon-btn sm flex-shrink-0"
+              [title]="isMemberAlreadyFriend(member.id) ? 'Nhắn tin riêng' : 'Gửi lời mời kết bạn'"
+              (click)="interactWithGroupMember(member)">
+              <i class="bi" [ngClass]="isMemberAlreadyFriend(member.id) ? 'bi-chat-dots' : 'bi-person-plus'"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Inset Grouped Info List (Apple HIG / Material 3 Cards) -->
       <div class="inset-card" *ngIf="!activeChat.isGroup">
         <div class="inset-row">
@@ -691,6 +764,22 @@
       </div>
 
       <div class="inset-card danger-zone">
+        <button
+          *ngIf="!activeChat.isGroup && activeChat.isFriend !== false"
+          type="button"
+          class="destructive-row"
+          (click)="unfriendActiveChat()">
+          <i class="bi bi-person-dash"></i>
+          <span>Hủy kết bạn</span>
+        </button>
+        <button
+          *ngIf="!activeChat.isGroup && activeChat.isFriend === false && activeChat.friendshipStatus !== 'PENDING'"
+          type="button"
+          class="accent-action-row"
+          (click)="sendFriendRequestFromChat(activeChat.targetUserId, activeChat.name)">
+          <i class="bi bi-person-plus"></i>
+          <span>Kết bạn lại</span>
+        </button>
         <button type="button" class="destructive-row" (click)="clearChatHistory()">
           <i class="bi bi-trash3"></i>
           <span>Xóa lịch sử trò chuyện</span>

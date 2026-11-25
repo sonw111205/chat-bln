@@ -3,7 +3,10 @@ package nhom3.chatbln.service;
 import nhom3.chatbln.dto.UpdateProfileRequest;
 import nhom3.chatbln.dto.UserProfileResponse;
 import nhom3.chatbln.dto.UserSearchResponse;
+import nhom3.chatbln.entity.Friendship;
+import nhom3.chatbln.entity.FriendshipStatus;
 import nhom3.chatbln.entity.User;
+import nhom3.chatbln.repository.FriendshipRepository;
 import nhom3.chatbln.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +17,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final FriendshipRepository friendshipRepository;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, FriendshipRepository friendshipRepository) {
         this.userRepository = userRepository;
+        this.friendshipRepository = friendshipRepository;
     }
 
     @Transactional(readOnly = true)
@@ -79,13 +84,28 @@ public class UserService {
                         normalized,
                         currentUser.getId()
                 ).stream()
-                .map(user -> new UserSearchResponse(
-                        user.getId(),
-                        user.getUsername(),
-                        user.getFullName(),
-                        user.getAvatarUrl(),
-                        user.getIsOnline()
-                ))
+                .map(user -> {
+                    List<Friendship> relations = friendshipRepository
+                            .findByRequester_IdAndAddressee_IdOrRequester_IdAndAddressee_Id(
+                                    currentUser.getId(), user.getId(),
+                                    user.getId(), currentUser.getId()
+                            );
+                    boolean isFriend = relations.stream()
+                            .anyMatch(f -> f.getStatus() == FriendshipStatus.ACCEPTED);
+                    boolean isPending = !isFriend && relations.stream()
+                            .anyMatch(f -> f.getStatus() == FriendshipStatus.PENDING);
+                    String status = isFriend ? "ACCEPTED" : (isPending ? "PENDING" : null);
+
+                    return new UserSearchResponse(
+                            user.getId(),
+                            user.getUsername(),
+                            user.getFullName(),
+                            user.getAvatarUrl(),
+                            user.getIsOnline(),
+                            isFriend,
+                            status
+                    );
+                })
                 .toList();
     }
 
