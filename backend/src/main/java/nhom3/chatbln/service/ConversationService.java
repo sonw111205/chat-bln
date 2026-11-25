@@ -22,19 +22,22 @@ public class ConversationService {
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
     private final MessageRepository messageRepository;
+    private final HiddenMessageRepository hiddenMessageRepository;
 
     public ConversationService(
             ConversationRepository conversationRepository,
             ConversationMemberRepository memberRepository,
             UserRepository userRepository,
             FriendshipRepository friendshipRepository,
-            MessageRepository messageRepository) {
+            MessageRepository messageRepository,
+            HiddenMessageRepository hiddenMessageRepository) {
 
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.friendshipRepository = friendshipRepository;
         this.messageRepository = messageRepository;
+        this.hiddenMessageRepository = hiddenMessageRepository;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +83,8 @@ public class ConversationService {
                 }
             }
 
-            List<Message> latestList = messageRepository.findLatestMessages(conv.getId(), PageRequest.of(0, 1));
+            List<Message> latestList = messageRepository.findLatestMessagesVisibleToUser(
+                    conv.getId(), currentUser.getId(), PageRequest.of(0, 1));
             String lastMessage = null;
             String lastMessageSenderName = null;
             String lastMessageSenderUsername = null;
@@ -95,7 +99,7 @@ public class ConversationService {
                 lastMessageTime = latest.getCreatedAt();
             }
 
-            result.add(new ConversationItemResponse(
+            ConversationItemResponse itemResp = new ConversationItemResponse(
                     conv.getId(),
                     name,
                     conv.getType().name(),
@@ -113,7 +117,13 @@ public class ConversationService {
                     lastMessageSenderName,
                     lastMessageSenderUsername,
                     lastMessageTime
-            ));
+            );
+            boolean isCreatorAdmin = conv.getType() == ConversationType.GROUP && (
+                    cm.getRole() == ConversationMemberRole.ADMIN ||
+                    (conv.getCreatedBy() != null && conv.getCreatedBy().getId().equals(currentUser.getId()))
+            );
+            itemResp.setCurrentUserRole(isCreatorAdmin ? "ADMIN" : cm.getRole().name());
+            result.add(itemResp);
         }
 
         result.sort(Comparator.comparing(
@@ -255,14 +265,16 @@ public class ConversationService {
         );
 
         if (conversation.getType() == ConversationType.PRIVATE || isGroupCreatorOrAdmin) {
-            // Xóa conversation_members trước để không vướng khóa ngoại last_read_message_id -> messages
+            // Xóa conversation_members và hidden_messages trước để không vướng khóa ngoại
             memberRepository.deleteAllByConversationId(conversationId);
+            hiddenMessageRepository.deleteAllByConversationId(conversationId);
             messageRepository.deleteAllByConversationId(conversationId);
             conversationRepository.deleteConversationById(conversationId);
         } else {
             // Thành viên thường rời / xóa hội thoại nhóm khỏi danh sách của mình
             memberRepository.deleteByConversationIdAndUserId(conversationId, currentUser.getId());
             if (memberRepository.findByConversation_Id(conversationId).isEmpty()) {
+                hiddenMessageRepository.deleteAllByConversationId(conversationId);
                 messageRepository.deleteAllByConversationId(conversationId);
                 conversationRepository.deleteConversationById(conversationId);
             }

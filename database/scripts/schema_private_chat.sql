@@ -149,6 +149,28 @@ CREATE TABLE IF NOT EXISTS messages (
 
 
 -- =====================================================
+-- 5. HIDDEN_MESSAGES (Ẩn tin nhắn riêng ở phía người dùng)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS hidden_messages (
+    id          BIGINT      AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT      NOT NULL,
+    message_id  BIGINT      NOT NULL,
+    created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    CONSTRAINT fk_hm_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hm_message
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
+    CONSTRAINT uq_hm_user_message
+        UNIQUE (user_id, message_id),
+
+    INDEX idx_hm_user    (user_id),
+    INDEX idx_hm_message (message_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================
 -- SAMPLE DATA: 1 cuộc chat riêng giữa son_tv1 và duc_tv2
 -- =====================================================
 

@@ -28,6 +28,23 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
         SELECT m FROM Message m
         JOIN FETCH m.sender
         WHERE m.conversation.id = :convId
+          AND NOT EXISTS (
+              SELECT 1 FROM HiddenMessage hm
+              WHERE hm.message.id = m.id
+                AND hm.user.id = :userId
+          )
+        ORDER BY m.id DESC
+    """)
+    List<Message> findLatestMessagesVisibleToUser(
+        @Param("convId") Long conversationId,
+        @Param("userId") Long userId,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT m FROM Message m
+        JOIN FETCH m.sender
+        WHERE m.conversation.id = :convId
           AND m.id < :beforeId
         ORDER BY m.id DESC
     """)
@@ -35,6 +52,34 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
         @Param("convId") Long conversationId,
         @Param("beforeId") Long beforeId,
         Pageable pageable
+    );
+
+    @Query("""
+        SELECT m FROM Message m
+        JOIN FETCH m.sender
+        WHERE m.conversation.id = :convId
+          AND m.id < :beforeId
+          AND NOT EXISTS (
+              SELECT 1 FROM HiddenMessage hm
+              WHERE hm.message.id = m.id
+                AND hm.user.id = :userId
+          )
+        ORDER BY m.id DESC
+    """)
+    List<Message> findMessagesBeforeVisibleToUser(
+        @Param("convId") Long conversationId,
+        @Param("userId") Long userId,
+        @Param("beforeId") Long beforeId,
+        Pageable pageable
+    );
+
+    List<Message> findByIdInAndConversation_Id(List<Long> ids, Long conversationId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Message m WHERE m.id IN :ids AND m.conversation.id = :convId")
+    void deleteByIdsAndConversationId(
+        @Param("ids") List<Long> ids,
+        @Param("convId") Long conversationId
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

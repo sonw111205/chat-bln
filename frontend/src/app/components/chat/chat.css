@@ -1537,3 +1537,147 @@
     bottom: calc(74px + var(--safe-bottom));
   }
 }
+
+/* ================= SINGLE & MULTI-SELECT MESSAGE DELETION ================= */
+.msg-selection-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--sys-surface-2);
+  border-bottom: 1px solid var(--sys-border);
+}
+
+.sys-pill-btn.danger {
+  background: var(--sys-danger);
+  color: #ffffff;
+}
+
+.sys-pill-btn.danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.msg-row.selectable {
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  transition: background-color 0.14s ease;
+}
+
+.msg-row.selectable:hover {
+  background: var(--sys-surface-2);
+}
+
+.msg-row.selected {
+  background: var(--sys-accent-soft);
+}
+
+.msg-select-check {
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  color: var(--sys-text-tertiary);
+  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.msg-select-check.checked {
+  color: var(--sys-accent);
+}
+
+.msg-bubble-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msg-bubble-line.mine {
+  justify-content: flex-end;
+}
+
+.msg-hover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.msg-row:hover .msg-hover-actions,
+.msg-row:focus-within .msg-hover-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none), (max-width: 767.98px) {
+  .msg-hover-actions {
+    opacity: 0.82;
+    pointer-events: auto;
+  }
+}
+
+.msg-action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--sys-border);
+  background: var(--sys-surface);
+  color: var(--sys-text-secondary);
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.msg-action-btn:hover {
+  background: var(--sys-surface-3);
+  color: var(--sys-text);
+}
+
+.msg-action-btn.danger:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--sys-danger);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+.sys-sheet-dialog.compact {
+  max-width: 420px;
+}
+
+.delete-mode-btn {
+  width: 100%;
+  border: 1px solid var(--sys-border);
+  border-radius: var(--radius-md);
+  background: var(--sys-surface-2);
+  color: var(--sys-text);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.delete-mode-btn:hover:not(:disabled) {
+  background: var(--sys-surface-3);
+}
+
+.delete-mode-btn.danger {
+  background: rgba(220, 38, 38, 0.09);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: var(--sys-danger);
+}
+
+.delete-mode-btn.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.16);
+}

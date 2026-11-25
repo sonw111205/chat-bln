@@ -5,8 +5,10 @@ import { environment } from '../../environments/environment';
 import {
   ConversationItemResponse,
   ConversationResponse,
+  DeleteMessagesResponse,
   FriendResponse,
   FriendshipResponse,
+  MessageDeleteMode,
   MessageDto,
   MessageHistoryResponse,
   SendMessageAttachment,
@@ -50,6 +52,17 @@ export class ChatService {
   deleteConversation(conversationId: number): Observable<{ deleted: boolean; conversationId: number }> {
     return this.http.delete<{ deleted: boolean; conversationId: number }>(
       `${environment.apiUrl}/conversations/${conversationId}`
+    );
+  }
+
+  deleteMessages(
+    conversationId: number,
+    messageIds: number[],
+    mode: MessageDeleteMode
+  ): Observable<DeleteMessagesResponse> {
+    return this.http.post<DeleteMessagesResponse>(
+      `${environment.apiUrl}/conversations/${conversationId}/messages/delete`,
+      { messageIds, mode }
     );
   }
 

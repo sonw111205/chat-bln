@@ -22,7 +22,7 @@
 
   <rect width="1120" height="680" class="bg"/>
   <text x="36" y="38" class="title">ERD — Cơ sở dữ liệu Chat BLN (chat_bln)</text>
-  <text x="36" y="56" class="sub">5 bảng chuẩn hóa • MySQL 8.0+ / MariaDB 10.6+ • utf8mb4_unicode_ci</text>
+  <text x="36" y="56" class="sub">6 bảng chuẩn hóa (kèm hidden_messages) • MySQL 8.0+ / MariaDB 10.6+ • utf8mb4_unicode_ci</text>
 
   <!-- Relationship Connectors -->
   <!-- users -> friendships (requester & addressee) -->

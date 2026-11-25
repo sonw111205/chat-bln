@@ -5,7 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ChatService } from '../../services/chat.service';
 import { WebSocketService } from '../../services/websocket.service';
-import { MessageDto, PresenceEvent, UserSearchResponse } from '../../models/chat.models';
+import { DeleteMessagesResponse, MessageDeleteMode, MessageDto, PresenceEvent, UserSearchResponse } from '../../models/chat.models';
 // @ts-ignore
 import { Picker } from 'emoji-mart';
 // @ts-ignore
@@ -53,6 +53,7 @@ export interface Conversation {
   isPinned?: boolean;
   isBlocked?: boolean;
   isGroup?: boolean;
+  currentUserRole?: string;
   members?: string[];
   gender: 'Nam' | 'Nữ' | 'Khác';
   dob: string;
@@ -118,6 +119,13 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   selectedGroupMembers: string[] = [];
   selectedGroupMemberIds: number[] = [];
   isCreatingGroup: boolean = false;
+
+  // Chế độ chọn xóa 1 hoặc nhiều tin nhắn (FOR_ME / FOR_EVERYONE)
+  isMessageSelectionMode: boolean = false;
+  selectedMessageIds: Set<number> = new Set<number>();
+  pendingDeleteMessageIds: number[] = [];
+  showDeleteMessagesModal: boolean = false;
+  isDeletingMessages: boolean = false;
 
   // Gửi lời mời kết bạn & xác nhận kết bạn
   showAddFriendModal: boolean = false;
@@ -274,6 +282,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.loadMyProfileFromServer();
       this.wsService.subscribe(`/topic/users/${this.currentUser.username}`, (dto: MessageDto) => {
         this.handleIncomingRealtimeMessage(dto);
+      });
+      this.wsService.subscribe(`/topic/users/${this.currentUser.username}/deletions`, (ev: DeleteMessagesResponse) => {
+        this.handleMessageDeletionEvent(ev);
       });
       this.wsService.subscribe('/topic/presence', (ev: PresenceEvent) => {
         this.handlePresenceEvent(ev);
@@ -645,6 +656,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               isMuted: existing?.isMuted,
               isBlocked: existing?.isBlocked,
               isGroup: item.type === 'GROUP',
+              currentUserRole: item.currentUserRole || existing?.currentUserRole,
               gender: (item.gender as 'Nam' | 'Nữ' | 'Khác') || 'Khác',
               dob: item.dob || '',
               phone: item.phone || '',
@@ -1052,6 +1064,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.showMediaMenu = false;
     this.showInChatSearch = false;
     this.inChatSearchTerm = '';
+    this.exitMessageSelectionMode();
     this.shouldScrollToBottom = true;
     if (pushMobile) {
       this.mobileView = 'chat';
@@ -1637,6 +1650,181 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     removeFromLocalState();
+  }
+
+  // ================= XÓA ĐƠN & CHỌN NHIỀU DÒNG TIN NHẮN =================
+
+  get selectableRealMessages(): Message[] {
+    if (!this.activeChat) return [];
+    return this.visibleMessages.filter(m => m.id > 0);
+  }
+
+  get canDeletePendingForEveryone(): boolean {
+    if (!this.activeChat || this.pendingDeleteMessageIds.length === 0) return false;
+    if (!this.activeChat.isGroup) {
+      return true;
+    }
+    if ((this.activeChat.currentUserRole || '').toUpperCase() === 'ADMIN') {
+      return true;
+    }
+    const idSet = new Set(this.pendingDeleteMessageIds);
+    const targets = this.activeChat.messages.filter(m => idSet.has(m.id));
+    return targets.length > 0 && targets.every(m => m.sender === 'me');
+  }
+
+  toggleMessageSelectionMode(preselectId?: number): void {
+    if (!this.activeChat) return;
+    if (this.isMessageSelectionMode && preselectId === undefined) {
+      this.exitMessageSelectionMode();
+      return;
+    }
+    this.isMessageSelectionMode = true;
+    if (preselectId !== undefined && preselectId > 0) {
+      this.selectedMessageIds.add(preselectId);
+    }
+    this.syncView();
+  }
+
+  exitMessageSelectionMode(): void {
+    this.isMessageSelectionMode = false;
+    this.selectedMessageIds.clear();
+  }
+
+  isMessageSelected(messageId: number): boolean {
+    return this.selectedMessageIds.has(messageId);
+  }
+
+  toggleMessageSelected(message: Message, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (message.id <= 0) return;
+    if (this.selectedMessageIds.has(message.id)) {
+      this.selectedMessageIds.delete(message.id);
+    } else {
+      this.selectedMessageIds.add(message.id);
+    }
+    this.syncView();
+  }
+
+  selectAllVisibleMessages(): void {
+    const allIds = this.selectableRealMessages.map(m => m.id);
+    if (allIds.length > 0 && allIds.every(id => this.selectedMessageIds.has(id))) {
+      this.selectedMessageIds.clear();
+    } else {
+      allIds.forEach(id => this.selectedMessageIds.add(id));
+    }
+    this.syncView();
+  }
+
+  promptDeleteSingleMessage(message: Message, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (!this.activeChat || message.id <= 0) return;
+    this.pendingDeleteMessageIds = [message.id];
+    this.showDeleteMessagesModal = true;
+    this.syncView();
+  }
+
+  promptDeleteSelectedMessages(): void {
+    if (!this.activeChat || this.selectedMessageIds.size === 0) return;
+    this.pendingDeleteMessageIds = Array.from(this.selectedMessageIds);
+    this.showDeleteMessagesModal = true;
+    this.syncView();
+  }
+
+  closeDeleteMessagesModal(): void {
+    if (this.isDeletingMessages) return;
+    this.showDeleteMessagesModal = false;
+    this.pendingDeleteMessageIds = [];
+  }
+
+  confirmDeleteMessages(mode: MessageDeleteMode): void {
+    if (!this.activeChat || this.pendingDeleteMessageIds.length === 0 || this.isDeletingMessages) {
+      return;
+    }
+    const targetChat = this.activeChat;
+    const idsToDelete = [...this.pendingDeleteMessageIds];
+
+    if (!this.authService.getToken()) {
+      this.applyDeletedMessageIdsLocally(targetChat.id, idsToDelete);
+      this.showDeleteMessagesModal = false;
+      this.pendingDeleteMessageIds = [];
+      this.exitMessageSelectionMode();
+      this.showToast(`Đã xóa ${idsToDelete.length} tin nhắn.`);
+      this.syncView();
+      return;
+    }
+
+    this.isDeletingMessages = true;
+    this.chatService.deleteMessages(targetChat.id, idsToDelete, mode).subscribe({
+      next: res => {
+        this.isDeletingMessages = false;
+        this.handleMessageDeletionEvent(res);
+        this.showDeleteMessagesModal = false;
+        this.pendingDeleteMessageIds = [];
+        this.exitMessageSelectionMode();
+        this.showToast(
+          mode === 'FOR_EVERYONE'
+            ? `Đã thu hồi ${idsToDelete.length} tin nhắn với mọi người.`
+            : `Đã xóa ${idsToDelete.length} tin nhắn ở phía bạn.`
+        );
+        this.syncView();
+      },
+      error: err => {
+        this.isDeletingMessages = false;
+        this.showToast(err?.error?.message || 'Không thể xóa tin nhắn đã chọn.');
+        this.syncView();
+      }
+    });
+  }
+
+  private handleMessageDeletionEvent(ev: DeleteMessagesResponse): void {
+    if (!ev || !ev.conversationId || !Array.isArray(ev.deletedIds)) return;
+    this.applyDeletedMessageIdsLocally(
+      ev.conversationId,
+      ev.deletedIds,
+      ev.lastMessage,
+      ev.lastMessageSenderName,
+      ev.lastMessageSenderUsername,
+      ev.lastMessageTime
+    );
+    this.syncView();
+  }
+
+  private applyDeletedMessageIdsLocally(
+    conversationId: number,
+    deletedIds: number[],
+    lastMessage?: string,
+    lastSenderName?: string,
+    lastSenderUsername?: string,
+    lastTime?: string
+  ): void {
+    const conv = this.conversations.find(c => c.id === conversationId);
+    if (!conv) return;
+
+    const idSet = new Set(deletedIds);
+    conv.messages = conv.messages.filter(m => !idSet.has(m.id));
+    deletedIds.forEach(id => this.selectedMessageIds.delete(id));
+
+    if (conv.messages.filter(m => m.id > 0).length === 0 && lastMessage) {
+      const isLastFromMe =
+        !!lastSenderUsername &&
+        lastSenderUsername.toLowerCase() === this.currentUser.username.toLowerCase();
+      conv.messages = [{
+        id: -conv.id,
+        sender: isLastFromMe ? 'me' : 'other',
+        senderName: lastSenderName || conv.name,
+        senderUsername: lastSenderUsername || '',
+        text: lastMessage,
+        time: this.formatBackendTime(lastTime),
+        status: 'read'
+      }];
+    }
+
+    this.syncConversationSharedAssets(conv);
+    this.saveUserConversations();
   }
 
   toggleBlockChat() {

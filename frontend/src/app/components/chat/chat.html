@@ -307,6 +307,9 @@
           <button type="button" class="sys-icon-btn" title="Gọi video" (click)="startVideoCall()">
             <i class="bi bi-camera-video"></i>
           </button>
+          <button type="button" class="sys-icon-btn" [class.active]="isMessageSelectionMode" title="Chọn nhiều tin nhắn để xóa" (click)="toggleMessageSelectionMode()">
+            <i class="bi bi-check2-square"></i>
+          </button>
           <button type="button" class="sys-icon-btn" [class.active]="showInChatSearch" title="Tìm tin nhắn" (click)="toggleInChatSearch()">
             <i class="bi bi-search"></i>
           </button>
@@ -315,6 +318,28 @@
           </button>
         </div>
       </header>
+
+      <!-- Thanh thao tác khi chọn nhiều dòng tin nhắn -->
+      <div *ngIf="isMessageSelectionMode" class="msg-selection-strip">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="sys-chip-btn sm" (click)="selectAllVisibleMessages()">
+            {{ selectableRealMessages.length > 0 && selectedMessageIds.size === selectableRealMessages.length ? 'Bỏ chọn hết' : 'Chọn tất cả' }}
+          </button>
+          <span class="small fw-semibold tabular-nums text-truncate">
+            Đã chọn {{ selectedMessageIds.size }} tin nhắn
+          </span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <button
+            type="button"
+            class="sys-pill-btn danger sm"
+            [disabled]="selectedMessageIds.size === 0"
+            (click)="promptDeleteSelectedMessages()">
+            <i class="bi bi-trash3 me-1"></i>Xóa ({{ selectedMessageIds.size }})
+          </button>
+          <button type="button" class="sys-chip-btn sm" (click)="exitMessageSelectionMode()">Hủy</button>
+        </div>
+      </div>
 
       <!-- Thanh tìm kiếm trong cuộc hội thoại -->
       <div *ngIf="showInChatSearch" class="inchat-search-strip">
@@ -351,7 +376,20 @@
           *ngFor="let message of visibleMessages"
           class="msg-row"
           [class.mine]="message.sender === 'me'"
-          [class.theirs]="message.sender === 'other'">
+          [class.theirs]="message.sender === 'other'"
+          [class.selectable]="isMessageSelectionMode && message.id > 0"
+          [class.selected]="isMessageSelected(message.id)"
+          (click)="isMessageSelectionMode && message.id > 0 ? toggleMessageSelected(message, $event) : null">
+
+          <button
+            *ngIf="isMessageSelectionMode && message.id > 0"
+            type="button"
+            class="msg-select-check"
+            [class.checked]="isMessageSelected(message.id)"
+            (click)="toggleMessageSelected(message, $event)"
+            aria-label="Chọn dòng tin nhắn">
+            <i class="bi" [ngClass]="isMessageSelected(message.id) ? 'bi-check-circle-fill' : 'bi-circle'"></i>
+          </button>
 
           <img
             *ngIf="message.sender === 'other'"
@@ -364,7 +402,18 @@
               {{ message.senderName || activeChat.name }}
             </div>
 
-            <div class="msg-bubble" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
+            <div class="msg-bubble-line" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
+              <!-- Cụm nút xóa đơn / chọn nhiều cho tin nhắn của tôi (bên trái bong bóng) -->
+              <div *ngIf="!isMessageSelectionMode && message.id > 0 && message.sender === 'me'" class="msg-hover-actions">
+                <button type="button" class="msg-action-btn" title="Chọn nhiều tin nhắn" (click)="toggleMessageSelectionMode(message.id)">
+                  <i class="bi bi-check2-square"></i>
+                </button>
+                <button type="button" class="msg-action-btn danger" title="Xóa dòng tin nhắn này" (click)="promptDeleteSingleMessage(message, $event)">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </div>
+
+              <div class="msg-bubble" [class.mine]="message.sender === 'me'" [class.theirs]="message.sender === 'other'">
               <!-- Ảnh đính kèm -->
               <img
                 *ngIf="message.imageUrl"
@@ -417,6 +466,17 @@
                 </span>
                 <i class="bi bi-box-arrow-up-right flex-shrink-0"></i>
               </a>
+              </div>
+
+              <!-- Cụm nút xóa đơn / chọn nhiều cho tin nhắn đối phương (bên phải bong bóng) -->
+              <div *ngIf="!isMessageSelectionMode && message.id > 0 && message.sender === 'other'" class="msg-hover-actions">
+                <button type="button" class="msg-action-btn danger" title="Xóa dòng tin nhắn này" (click)="promptDeleteSingleMessage(message, $event)">
+                  <i class="bi bi-trash3"></i>
+                </button>
+                <button type="button" class="msg-action-btn" title="Chọn nhiều tin nhắn" (click)="toggleMessageSelectionMode(message.id)">
+                  <i class="bi bi-check2-square"></i>
+                </button>
+              </div>
             </div>
 
             <div class="msg-meta tabular-nums">
@@ -948,6 +1008,56 @@
     class="lightbox-media"
     (click)="$event.stopPropagation()">
   </video>
+</div>
+
+<!-- HỘP THOẠI CHỌN CHẾ ĐỘ XÓA TIN NHẮN (ĐƠN HOẶC NHIỀU DÒNG) -->
+<div *ngIf="showDeleteMessagesModal" class="sys-sheet-scrim" (click)="closeDeleteMessagesModal()">
+  <div class="sys-sheet-dialog compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="sheet-grabber d-md-none"></div>
+    <header class="sys-sheet-header">
+      <button type="button" class="sheet-nav-btn" [disabled]="isDeletingMessages" (click)="closeDeleteMessagesModal()">Hủy</button>
+      <h2 class="sys-sheet-title">
+        {{ pendingDeleteMessageIds.length === 1 ? 'Xóa dòng tin nhắn' : ('Xóa ' + pendingDeleteMessageIds.length + ' tin nhắn') }}
+      </h2>
+      <span class="sheet-nav-spacer"></span>
+    </header>
+    <div class="sys-sheet-body">
+      <p class="small muted-text mb-3">
+        Chọn cách xóa cho {{ pendingDeleteMessageIds.length }} dòng tin nhắn đã đánh dấu:
+      </p>
+
+      <div class="d-flex flex-column gap-2">
+        <button
+          *ngIf="canDeletePendingForEveryone"
+          type="button"
+          class="delete-mode-btn danger"
+          [disabled]="isDeletingMessages"
+          (click)="confirmDeleteMessages('FOR_EVERYONE')">
+          <i class="bi bi-globe2 fs-5"></i>
+          <div class="text-start flex-grow-1">
+            <div class="fw-semibold">Thu hồi / Xóa với mọi người</div>
+            <div class="extra-small opacity-75">Xóa vĩnh viễn trên mọi thiết bị trong cuộc trò chuyện này</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          class="delete-mode-btn"
+          [disabled]="isDeletingMessages"
+          (click)="confirmDeleteMessages('FOR_ME')">
+          <i class="bi bi-eye-slash fs-5"></i>
+          <div class="text-start flex-grow-1">
+            <div class="fw-semibold">Xóa ở phía tôi</div>
+            <div class="extra-small muted-text">Chỉ ẩn các dòng tin nhắn này trên tài khoản của bạn</div>
+          </div>
+        </button>
+
+        <div *ngIf="!canDeletePendingForEveryone && activeChat?.isGroup" class="extra-small muted-text px-1 mt-1">
+          Trong nhóm trò chuyện, bạn chỉ thu hồi với mọi người được các tin nhắn do chính mình gửi (Quản trị viên nhóm thu hồi được mọi tin nhắn).
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- FLOATING TOAST / SNACKBAR -->

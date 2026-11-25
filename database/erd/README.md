@@ -12,7 +12,7 @@ Nguồn DDL: [`db.sql`](../scripts/db.sql)
 
 ---
 
-## ERD toàn hệ thống — Mermaid (5 bảng)
+## ERD toàn hệ thống — Mermaid (6 bảng)
 
 ```mermaid
 erDiagram
@@ -21,9 +21,11 @@ erDiagram
     users ||--o{ conversations : "tạo (created_by)"
     users ||--o{ conversation_members : "tham gia (user_id)"
     users ||--o{ messages : "gửi (sender_id)"
+    users ||--o{ hidden_messages : "ẩn riêng (user_id)"
     conversations ||--o{ conversation_members : "chứa thành viên"
     conversations ||--o{ messages : "chứa tin nhắn"
     messages ||--o| conversation_members : "last_read_message_id"
+    messages ||--o{ hidden_messages : "bị ẩn (message_id)"
 
     users {
         BIGINT id PK "AUTO_INCREMENT"
@@ -79,6 +81,13 @@ erDiagram
         VARCHAR_20 role "ADMIN | MEMBER"
         BIGINT last_read_message_id FK "-> messages.id SET NULL"
         DATETIME_3 joined_at "DEFAULT NOW(3)"
+    }
+
+    hidden_messages {
+        BIGINT id PK "AUTO_INCREMENT"
+        BIGINT user_id FK "-> users.id CASCADE"
+        BIGINT message_id FK "-> messages.id CASCADE"
+        DATETIME_3 created_at "DEFAULT NOW(3)"
     }
 ```
 

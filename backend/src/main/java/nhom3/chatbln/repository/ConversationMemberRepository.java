@@ -36,4 +36,8 @@ public interface ConversationMemberRepository
             @Param("convId") Long conversationId,
             @Param("userId") Long userId
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ConversationMember cm SET cm.lastReadMessageId = null WHERE cm.lastReadMessageId IN :msgIds")
+    void clearLastReadForMessages(@Param("msgIds") List<Long> messageIds);
 }

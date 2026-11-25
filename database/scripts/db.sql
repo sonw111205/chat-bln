@@ -12,6 +12,7 @@ USE chat_bln;
 
 -- Xóa bảng theo thứ tự ngược lại của khóa ngoại nếu chạy lại script
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS hidden_messages;
 DROP TABLE IF EXISTS conversation_members;
 DROP TABLE IF EXISTS messages;
 DROP TABLE IF EXISTS conversations;
@@ -209,6 +210,38 @@ CREATE TABLE conversation_members (
 
     INDEX idx_cm_user (user_id),
     INDEX idx_cm_last_read (last_read_message_id)
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================
+-- 6. HIDDEN MESSAGES (Xóa tin nhắn ở phía tôi - FOR_ME)
+-- =====================================================
+
+CREATE TABLE hidden_messages (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    user_id BIGINT NOT NULL,
+    message_id BIGINT NOT NULL,
+
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    CONSTRAINT fk_hm_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_hm_message
+        FOREIGN KEY (message_id)
+        REFERENCES messages(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT uq_hm_user_message
+        UNIQUE (user_id, message_id),
+
+    INDEX idx_hm_user (user_id),
+    INDEX idx_hm_message (message_id)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci;

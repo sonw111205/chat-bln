@@ -21,6 +21,7 @@ public class ConversationItemResponse {
     private String lastMessageSenderName;
     private String lastMessageSenderUsername;
     private LocalDateTime lastMessageTime;
+    private String currentUserRole;
 
     public ConversationItemResponse() {
     }
@@ -134,5 +135,13 @@ public class ConversationItemResponse {
 
     public LocalDateTime getLastMessageTime() {
         return lastMessageTime;
+    }
+
+    public String getCurrentUserRole() {
+        return currentUserRole;
+    }
+
+    public void setCurrentUserRole(String currentUserRole) {
+        this.currentUserRole = currentUserRole;
     }
 }

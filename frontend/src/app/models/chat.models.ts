@@ -93,6 +93,19 @@ export interface ConversationItemResponse {
   lastMessageSenderName?: string;
   lastMessageSenderUsername?: string;
   lastMessageTime?: string;
+  currentUserRole?: 'ADMIN' | 'MEMBER' | string;
+}
+
+export type MessageDeleteMode = 'FOR_ME' | 'FOR_EVERYONE';
+
+export interface DeleteMessagesResponse {
+  conversationId: number;
+  mode: MessageDeleteMode;
+  deletedIds: number[];
+  lastMessage?: string;
+  lastMessageSenderName?: string;
+  lastMessageSenderUsername?: string;
+  lastMessageTime?: string;
 }
 
 export interface SenderDto {
