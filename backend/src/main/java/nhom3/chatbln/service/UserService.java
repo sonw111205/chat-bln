@@ -70,7 +70,10 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Không tìm thấy tài khoản"));
 
-        String normalized = keyword == null ? "" : keyword.trim();
+        String normalized = keyword == null ? "" : keyword.trim().replaceFirst("^@+", "");
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
 
         return userRepository.searchUsers(
                         normalized,

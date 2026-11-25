@@ -47,6 +47,11 @@ public class AuthService {
             throw new IllegalArgumentException("Tên đăng nhập đã tồn tại");
         }
 
+        if (request.getEmail() != null && !request.getEmail().isBlank()
+                && userRepository.existsByEmailIgnoreCase(request.getEmail().trim())) {
+            throw new IllegalArgumentException("Địa chỉ email này đã được sử dụng");
+        }
+
         if (rawPassword == null || rawPassword.length() < 6
                 || rawPassword.length() > 72) {
             throw new IllegalArgumentException("Mật khẩu phải từ 6 đến 72 ký tự");
@@ -89,7 +94,9 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(String username, String rawPassword) {
-        User user = userRepository.findByUsername(username.trim())
+        String input = username == null ? "" : username.trim();
+        User user = userRepository.findByUsername(input)
+                .or(() -> userRepository.findByEmailIgnoreCase(input))
                 .orElseThrow(() ->
                         new IllegalArgumentException("Tên đăng nhập hoặc mật khẩu không chính xác")
                 );

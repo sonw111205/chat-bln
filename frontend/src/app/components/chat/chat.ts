@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewChecked, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewChecked, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -6,6 +6,10 @@ import { AuthService } from '../../services/auth.service';
 import { ChatService } from '../../services/chat.service';
 import { WebSocketService } from '../../services/websocket.service';
 import { MessageDto, PresenceEvent, UserSearchResponse } from '../../models/chat.models';
+// @ts-ignore
+import { Picker } from 'emoji-mart';
+// @ts-ignore
+import emojiData from '@emoji-mart/data/sets/15/apple.json';
 
 export interface Message {
   id: number;
@@ -17,7 +21,15 @@ export interface Message {
   time: string;
   status?: 'sent' | 'delivered' | 'read';
   imageUrl?: string;
+  videoUrl?: string;
+  linkUrl?: string;
+  linkHost?: string;
   file?: SharedFile;
+}
+
+export interface SharedMediaItem {
+  url: string;
+  kind: 'IMAGE' | 'VIDEO';
 }
 
 export interface SharedFile {
@@ -48,6 +60,7 @@ export interface Conversation {
   email: string;
   bio: string;
   sharedImages: string[];
+  sharedMedia?: SharedMediaItem[];
   sharedFiles: SharedFile[];
   messages: Message[];
 }
@@ -84,26 +97,34 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('chatScrollContainer') private chatScrollContainer!: ElementRef;
   @ViewChild('sidebarSearchInput') private sidebarSearchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('inChatSearchInput') private inChatSearchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('composerInput') private composerInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('emojiMartHost') private emojiMartHost?: ElementRef<HTMLElement>;
 
   // Quản lý trạng thái Profile Modal
   showProfileModal: boolean = false;
   isEditingProfile: boolean = false;
   profileSaveSuccess: boolean = false;
 
-  // Tìm kiếm trong cuộc hội thoại, Emoji picker & Tạo nhóm
+  // Tìm kiếm trong cuộc hội thoại, Emoji Mart chuẩn quốc tế, Menu Ảnh/Video & Lightbox
   showInChatSearch: boolean = false;
   inChatSearchTerm: string = '';
   showEmojiPicker: boolean = false;
-  readonly emojis: string[] = ['😀', '😂', '😍', '👍', '❤️', '🎉', '😢', '🙏', '🔥', '😎', '🥳', '👌'];
+  showMediaMenu: boolean = false;
+  isUploadingMedia: boolean = false;
+  lightboxMedia: SharedMediaItem | null = null;
+  showComposeModal: boolean = false;
   showCreateGroupModal: boolean = false;
   groupNameInput: string = '';
   selectedGroupMembers: string[] = [];
+  selectedGroupMemberIds: number[] = [];
+  isCreatingGroup: boolean = false;
 
   // Gửi lời mời kết bạn & xác nhận kết bạn
   showAddFriendModal: boolean = false;
   friendSearchKeyword: string = '';
   friendSearchResults: UserSearchResponse[] = [];
   friendSearchLoading: boolean = false;
+  hasSearchedFriends: boolean = false;
   friendActionMessage: string = '';
   receivedRequests: Array<{
     friendshipId: number;
@@ -113,8 +134,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     avatar: string;
   }> = [];
 
-  // Bật/tắt Cột 4 (tự ẩn ở màn hình hẹp < 1220px để không bóp khung chat)
-  showFriendDetails: boolean = typeof window !== 'undefined' ? window.innerWidth >= 1220 : true;
+  // Bật/tắt Cột 4 (tự ẩn ở màn hình < 1200px để không bóp khung chat)
+  showFriendDetails: boolean = typeof window !== 'undefined' ? window.innerWidth >= 1200 : true;
+
+  // Chế độ điều hướng trên Mobile (< 768px): 'list' (Danh sách + Tab Bar) | 'chat' (Chi tiết chat full-screen)
+  mobileView: 'list' | 'chat' = 'list';
+
+  // Giao diện Sáng / Tối (Apple HIG / Material 3 Appearance)
+  isDarkMode: boolean = false;
 
   // Thông báo nhanh dạng toast
   toastMessage: string = '';
@@ -238,6 +265,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.currentUser.avatar = authUser.avatar || '/avatars/default-avatar.svg';
     this.editFormData = { ...this.currentUser };
 
+    this.initTheme();
     this.loadUserConversations(authUser.username);
     this.loadUserContacts(authUser.username);
     this.loadReceivedFriendRequests();
@@ -251,8 +279,51 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.handlePresenceEvent(ev);
       });
       this.wsService.connect();
-    } else if (this.conversations.length > 0) {
-      this.selectChat(this.conversations[0]);
+    } else if (this.conversations.length > 0 && (typeof window === 'undefined' || window.innerWidth >= 768)) {
+      this.selectChat(this.conversations[0], false);
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && !this.activeChat) {
+      this.mobileView = 'list';
+    }
+  }
+
+  private initTheme(): void {
+    if (typeof window === 'undefined') return;
+    const saved = localStorage.getItem('chat_bln_theme');
+    if (saved === 'dark' || saved === 'light') {
+      this.isDarkMode = saved === 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    } else {
+      this.isDarkMode = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    }
+  }
+
+  toggleTheme(): void {
+    this.isDarkMode = !this.isDarkMode;
+    const next = this.isDarkMode ? 'dark' : 'light';
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', next);
+    }
+    localStorage.setItem('chat_bln_theme', next);
+    if (this.showEmojiPicker) {
+      setTimeout(() => this.mountEmojiMartPicker(), 0);
+    }
+    this.syncView();
+  }
+
+  switchPrimaryTab(tab: 'messages' | 'contacts'): void {
+    this.activeTab = tab;
+    this.mobileView = 'list';
+  }
+
+  backToMobileList(): void {
+    this.mobileView = 'list';
+    if (typeof window !== 'undefined' && window.innerWidth < 1200) {
+      this.showFriendDetails = false;
     }
   }
 
@@ -385,6 +456,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     const mapped = this.mapBackendMessage(dto);
     conv.messages.push(mapped);
+    this.syncConversationSharedAssets(conv);
 
     // Đưa cuộc hội thoại có tin nhắn mới lên đầu
     const idx = this.conversations.indexOf(conv);
@@ -415,9 +487,79 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
+  private extractLinkInfo(text?: string): { url: string; label: string } | null {
+    if (!text) return null;
+    const mdMatch = text.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/i);
+    if (mdMatch) {
+      return { url: mdMatch[2], label: mdMatch[1].trim() || this.getHostname(mdMatch[2]) };
+    }
+    const rawMatch = text.match(/https?:\/\/[^\s<>"']+/i);
+    if (rawMatch) {
+      return { url: rawMatch[0], label: this.getHostname(rawMatch[0]) };
+    }
+    return null;
+  }
+
+  private getHostname(url?: string | null): string {
+    if (!url) return '';
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  }
+
+  parseMessageSegments(text?: string): Array<{ isLink: boolean; content: string; href?: string }> {
+    if (!text) return [];
+    const regex = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"']+)/gi;
+    const parts = text.split(regex);
+    return parts
+      .filter(p => p.length > 0)
+      .map(part => {
+        const md = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i);
+        if (md) {
+          return { isLink: true, content: md[1], href: md[2] };
+        }
+        if (/^https?:\/\/[^\s<>"']+$/i.test(part)) {
+          return { isLink: true, content: part, href: part };
+        }
+        return { isLink: false, content: part };
+      });
+  }
+
+  private syncConversationSharedAssets(conv: Conversation): void {
+    const media: SharedMediaItem[] = [];
+    const images: string[] = [];
+    const files: SharedFile[] = [];
+
+    for (let i = conv.messages.length - 1; i >= 0; i--) {
+      const m = conv.messages[i];
+      if (m.imageUrl) {
+        images.push(m.imageUrl);
+        media.push({ url: m.imageUrl, kind: 'IMAGE' });
+      } else if (m.videoUrl) {
+        media.push({ url: m.videoUrl, kind: 'VIDEO' });
+      } else if (m.file) {
+        files.push(m.file);
+      }
+    }
+
+    conv.sharedImages = images;
+    conv.sharedMedia = media;
+    conv.sharedFiles = files;
+  }
+
   private mapBackendMessage(dto: MessageDto): Message {
     const isMe = dto.sender?.username?.toLowerCase() === this.currentUser.username.toLowerCase();
-    return {
+    const attType = (dto.attachmentType || '').toUpperCase();
+    const resolvedUrl = dto.attachmentUrl ? this.chatService.resolveAssetUrl(dto.attachmentUrl) : undefined;
+    const linkInfo = this.extractLinkInfo(dto.content);
+    const detectedLink = attType === 'LINK' && dto.attachmentUrl
+      ? dto.attachmentUrl
+      : linkInfo?.url;
+    const detectedLabel = linkInfo?.label || dto.attachmentName || (detectedLink ? this.getHostname(detectedLink) : undefined);
+
+    const msg: Message = {
       id: dto.id,
       sender: isMe ? 'me' : 'other',
       senderName: dto.sender?.fullName || dto.sender?.username || '',
@@ -427,6 +569,27 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       time: this.formatBackendTime(dto.createdAt),
       status: 'read'
     };
+
+    if (attType === 'IMAGE' && resolvedUrl) {
+      msg.imageUrl = resolvedUrl;
+    } else if (attType === 'VIDEO' && resolvedUrl) {
+      msg.videoUrl = resolvedUrl;
+    } else if (attType === 'FILE' && resolvedUrl) {
+      msg.file = {
+        name: dto.attachmentName || 'Tệp đính kèm',
+        size: dto.attachmentSize || '',
+        type: 'file',
+        date: dto.createdAt ? new Date(dto.createdAt).toLocaleDateString('vi-VN') : '',
+        dataUrl: resolvedUrl
+      };
+    }
+
+    if (detectedLink) {
+      msg.linkUrl = detectedLink;
+      msg.linkHost = detectedLabel;
+    }
+
+    return msg;
   }
 
   private subscribeConversationTopic(conv: Conversation): void {
@@ -504,7 +667,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
               this.activeChat = sameActive;
             }
           } else if (autoSelectFirst && this.conversations.length > 0 && !this.activeChat) {
-            this.selectChat(this.conversations[0]);
+            const isDesktop = typeof window === 'undefined' || window.innerWidth >= 768;
+            if (isDesktop) {
+              this.selectChat(this.conversations[0], false);
+            }
           }
 
           this.syncView();
@@ -586,6 +752,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   get searchableNewUsers(): Contact[] {
+    if (this.authService.getToken()) return [];
     const keyword = this.searchTerm.trim().toLowerCase();
     if (!keyword || !this.currentUser.username) return [];
 
@@ -654,36 +821,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
       this.chatService.getReceivedFriendRequests().subscribe({
         next: reqs => {
-          if (reqs.length === 0) {
-            this.receivedRequests = [];
-            this.syncView();
-            return;
-          }
-          this.chatService.searchUsers('').subscribe({
-            next: users => {
-              this.receivedRequests = reqs.map(r => {
-                const sender = users.find(u => u.id === r.requesterId);
-                return {
-                  friendshipId: r.id,
-                  userId: r.requesterId,
-                  username: sender?.username || `user_${r.requesterId}`,
-                  fullName: sender?.fullName || `Người dùng #${r.requesterId}`,
-                  avatar: sender?.avatarUrl || '/avatars/default-avatar.svg'
-                };
-              });
-              this.syncView();
-            },
-            error: () => {
-              this.receivedRequests = reqs.map(r => ({
-                friendshipId: r.id,
-                userId: r.requesterId,
-                username: `user_${r.requesterId}`,
-                fullName: `Người dùng #${r.requesterId}`,
-                avatar: '/avatars/default-avatar.svg'
-              }));
-              this.syncView();
-            }
-          });
+          this.receivedRequests = reqs.map(r => ({
+            friendshipId: r.id,
+            userId: r.requesterId,
+            username: r.requesterUsername || `user_${r.requesterId}`,
+            fullName: r.requesterFullName || r.requesterUsername || `Người dùng #${r.requesterId}`,
+            avatar: r.requesterAvatarUrl || '/avatars/default-avatar.svg'
+          }));
+          this.syncView();
         },
         error: () => {}
       });
@@ -702,8 +847,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.friendSearchKeyword = '';
     this.friendSearchResults = [];
     this.friendActionMessage = '';
+    this.hasSearchedFriends = false;
+    this.friendSearchLoading = false;
     this.showAddFriendModal = true;
-    this.searchUsersForFriend();
   }
 
   closeAddFriendModal(): void {
@@ -711,7 +857,16 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   searchUsersForFriend(): void {
-    const keyword = this.friendSearchKeyword.trim();
+    const keyword = this.friendSearchKeyword.trim().replace(/^@+/, '');
+    if (!keyword) {
+      this.friendSearchResults = [];
+      this.hasSearchedFriends = false;
+      this.friendSearchLoading = false;
+      this.syncView();
+      return;
+    }
+
+    this.hasSearchedFriends = true;
     const token = this.authService.getToken();
 
     if (token) {
@@ -736,9 +891,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.friendSearchResults = this.authService.getUsers()
       .filter(u =>
         u.username.toLowerCase() !== this.currentUser.username.toLowerCase() &&
-        (!keyword ||
+        (
           (u.fullName || '').toLowerCase().includes(keyword.toLowerCase()) ||
-          u.username.toLowerCase().includes(keyword.toLowerCase()))
+          u.username.toLowerCase().includes(keyword.toLowerCase())
+        )
       )
       .map(u => ({
         id: u.id || Date.now(),
@@ -889,19 +1045,24 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     return chat.messages[chat.messages.length - 1];
   }
 
-  selectChat(chat: Conversation) {
+  selectChat(chat: Conversation, pushMobile: boolean = true) {
     this.activeChat = chat;
     chat.unreadCount = 0;
     this.showEmojiPicker = false;
+    this.showMediaMenu = false;
     this.showInChatSearch = false;
     this.inChatSearchTerm = '';
     this.shouldScrollToBottom = true;
+    if (pushMobile) {
+      this.mobileView = 'chat';
+    }
 
     if (this.authService.getToken()) {
       this.subscribeConversationTopic(chat);
       this.chatService.getMessages(chat.id).subscribe({
         next: res => {
           chat.messages = (res.messages || []).map(m => this.mapBackendMessage(m));
+          this.syncConversationSharedAssets(chat);
           this.shouldScrollToBottom = true;
           this.syncView();
         },
@@ -994,15 +1155,26 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     if (this.authService.getToken()) {
       const targetChat = this.activeChat;
+      const linkInfo = this.extractLinkInfo(text);
+      const attachment = linkInfo
+        ? {
+            attachmentUrl: linkInfo.url,
+            attachmentType: 'LINK',
+            attachmentName: linkInfo.label
+          }
+        : undefined;
+
       this.newMessageText = '';
       this.showEmojiPicker = false;
+      this.showMediaMenu = false;
       this.syncView();
-      this.chatService.sendMessage(targetChat.id, text).subscribe({
+      this.chatService.sendMessage(targetChat.id, text, attachment).subscribe({
         next: dto => {
           targetChat.messages = targetChat.messages.filter(m => m.id > 0);
           if (!targetChat.messages.some(m => m.id === dto.id)) {
             targetChat.messages.push(this.mapBackendMessage(dto));
           }
+          this.syncConversationSharedAssets(targetChat);
           const idx = this.conversations.indexOf(targetChat);
           if (idx > 0) {
             this.conversations.splice(idx, 1);
@@ -1014,31 +1186,56 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         error: err => {
           this.newMessageText = text;
           this.syncView();
-          alert(err?.error?.message || 'Gửi tin nhắn thất bại.');
+          this.showToast(err?.error?.message || 'Gửi tin nhắn thất bại.');
         }
       });
       return;
     }
 
     const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const localLink = this.extractLinkInfo(text);
     const newMsg: Message = {
       id: Date.now(),
       sender: 'me',
       text: text,
       time: currentTime,
-      status: 'read'
+      status: 'read',
+      linkUrl: localLink?.url,
+      linkHost: localLink?.label
     };
 
     this.activeChat.messages.push(newMsg);
     this.newMessageText = '';
     this.showEmojiPicker = false;
+    this.showMediaMenu = false;
     this.shouldScrollToBottom = true;
     this.saveUserConversations();
   }
 
   startNewMessage() {
-    this.activeTab = 'contacts';
-    setTimeout(() => this.sidebarSearchInput?.nativeElement.focus(), 0);
+    this.showComposeModal = true;
+  }
+
+  closeComposeModal() {
+    this.showComposeModal = false;
+  }
+
+  openCreateGroupFromCompose() {
+    this.showComposeModal = false;
+    this.groupNameInput = '';
+    this.selectedGroupMembers = [];
+    this.selectedGroupMemberIds = [];
+    this.showCreateGroupModal = true;
+  }
+
+  openAddFriendFromCompose() {
+    this.showComposeModal = false;
+    this.openAddFriendModal();
+  }
+
+  selectContactFromCompose(contact: Contact) {
+    this.showComposeModal = false;
+    this.selectContact(contact);
   }
 
   toggleInChatSearch() {
@@ -1050,38 +1247,91 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
   }
 
+  private mountEmojiMartPicker(): void {
+    const host = this.emojiMartHost?.nativeElement;
+    if (!host) return;
+    host.innerHTML = '';
+    const picker = new Picker({
+      data: emojiData,
+      set: 'apple',
+      theme: this.isDarkMode ? 'dark' : 'light',
+      previewPosition: 'none',
+      skinTonePosition: 'search',
+      locale: 'en',
+      onEmojiSelect: (emoji: any) => {
+        if (emoji?.native) {
+          this.insertEmoji(emoji.native);
+          this.syncView();
+        }
+      }
+    });
+    host.appendChild(picker as unknown as Node);
+  }
+
   toggleEmojiPicker() {
     if (this.activeChat?.isBlocked) return;
+    this.showMediaMenu = false;
     this.showEmojiPicker = !this.showEmojiPicker;
+    if (this.showEmojiPicker) {
+      this.syncView();
+      setTimeout(() => this.mountEmojiMartPicker(), 0);
+    }
   }
 
   insertEmoji(emoji: string) {
-    this.newMessageText += emoji;
+    const inputEl = this.composerInput?.nativeElement;
+    if (inputEl && typeof inputEl.selectionStart === 'number') {
+      const start = inputEl.selectionStart;
+      const end = inputEl.selectionEnd ?? start;
+      this.newMessageText =
+        this.newMessageText.slice(0, start) + emoji + this.newMessageText.slice(end);
+      setTimeout(() => {
+        inputEl.focus();
+        const nextPos = start + emoji.length;
+        inputEl.setSelectionRange(nextPos, nextPos);
+      }, 0);
+    } else {
+      this.newMessageText += emoji;
+    }
+  }
+
+  toggleMediaMenu() {
+    if (this.activeChat?.isBlocked || this.isUploadingMedia) return;
+    this.showEmojiPicker = false;
+    this.showMediaMenu = !this.showMediaMenu;
+  }
+
+  triggerImageUpload(input: HTMLInputElement) {
+    this.showMediaMenu = false;
+    input.click();
+  }
+
+  triggerVideoUpload(input: HTMLInputElement) {
+    this.showMediaMenu = false;
+    input.click();
+  }
+
+  onVideoSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !this.activeChat || this.activeChat.isBlocked) return;
+    this.uploadAndSendAttachment(file);
+    input.value = '';
+  }
+
+  openLightbox(url: string, kind: 'IMAGE' | 'VIDEO' = 'IMAGE') {
+    this.lightboxMedia = { url, kind };
+  }
+
+  closeLightbox() {
+    this.lightboxMedia = null;
   }
 
   onImageSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file || !this.activeChat || this.activeChat.isBlocked) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (!this.activeChat || typeof reader.result !== 'string') return;
-      const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      this.activeChat.messages.push({
-        id: Date.now(),
-        sender: 'me',
-        text: '[Hình ảnh]',
-        time: currentTime,
-        status: 'read',
-        imageUrl: reader.result
-      });
-      this.activeChat.sharedImages.unshift(reader.result);
-      this.shouldScrollToBottom = true;
-      this.saveUserConversations();
-      this.syncView();
-    };
-    reader.readAsDataURL(file);
+    this.uploadAndSendAttachment(file);
     input.value = '';
   }
 
@@ -1089,7 +1339,66 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file || !this.activeChat || this.activeChat.isBlocked) return;
+    this.uploadAndSendAttachment(file);
+    input.value = '';
+  }
 
+  private uploadAndSendAttachment(file: File): void {
+    if (!this.activeChat) return;
+    const targetChat = this.activeChat;
+
+    if (file.size > 50 * 1024 * 1024) {
+      this.showToast('Tệp vượt quá giới hạn 50MB!');
+      return;
+    }
+
+    if (this.authService.getToken()) {
+      this.isUploadingMedia = true;
+      this.syncView();
+      this.chatService.uploadFile(file).subscribe({
+        next: uploaded => {
+          const prefix = uploaded.kind === 'IMAGE'
+            ? '[Hình ảnh]'
+            : uploaded.kind === 'VIDEO'
+              ? '[Video]'
+              : '[Tệp]';
+          const caption = this.newMessageText.trim();
+          const content = caption ? `${caption}` : `${prefix} ${uploaded.fileName}`;
+          this.newMessageText = '';
+
+          this.chatService.sendMessage(targetChat.id, content, {
+            attachmentUrl: uploaded.url,
+            attachmentType: uploaded.kind,
+            attachmentName: uploaded.fileName,
+            attachmentSize: uploaded.fileSize
+          }).subscribe({
+            next: dto => {
+              this.isUploadingMedia = false;
+              targetChat.messages = targetChat.messages.filter(m => m.id > 0);
+              if (!targetChat.messages.some(m => m.id === dto.id)) {
+                targetChat.messages.push(this.mapBackendMessage(dto));
+              }
+              this.syncConversationSharedAssets(targetChat);
+              this.shouldScrollToBottom = true;
+              this.syncView();
+            },
+            error: err => {
+              this.isUploadingMedia = false;
+              this.showToast(err?.error?.message || 'Không thể gửi tệp đính kèm.');
+            }
+          });
+        },
+        error: err => {
+          this.isUploadingMedia = false;
+          this.showToast(err?.error?.message || 'Tải tệp lên máy chủ thất bại!');
+        }
+      });
+      return;
+    }
+
+    // Fallback offline/localStorage
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
     const sizeLabel = file.size >= 1024 * 1024
       ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
       : `${Math.max(1, Math.round(file.size / 1024))} KB`;
@@ -1097,39 +1406,59 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     const reader = new FileReader();
     reader.onload = () => {
-      if (!this.activeChat) return;
-      const sharedFile: SharedFile = {
-        name: file.name,
-        size: sizeLabel,
-        type: file.type || 'file',
-        date: dateLabel,
-        dataUrl: typeof reader.result === 'string' ? reader.result : undefined
-      };
+      if (typeof reader.result !== 'string') return;
       const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      this.activeChat.messages.push({
-        id: Date.now(),
-        sender: 'me',
-        text: `[Tệp] ${file.name}`,
-        time: currentTime,
-        status: 'read',
-        file: sharedFile
-      });
-      this.activeChat.sharedFiles.unshift(sharedFile);
+      if (isImage) {
+        targetChat.messages.push({
+          id: Date.now(),
+          sender: 'me',
+          text: `[Hình ảnh] ${file.name}`,
+          time: currentTime,
+          status: 'read',
+          imageUrl: reader.result
+        });
+      } else if (isVideo) {
+        targetChat.messages.push({
+          id: Date.now(),
+          sender: 'me',
+          text: `[Video] ${file.name}`,
+          time: currentTime,
+          status: 'read',
+          videoUrl: reader.result
+        });
+      } else {
+        targetChat.messages.push({
+          id: Date.now(),
+          sender: 'me',
+          text: `[Tệp] ${file.name}`,
+          time: currentTime,
+          status: 'read',
+          file: {
+            name: file.name,
+            size: sizeLabel,
+            type: file.type || 'file',
+            date: dateLabel,
+            dataUrl: reader.result
+          }
+        });
+      }
+      this.syncConversationSharedAssets(targetChat);
       this.shouldScrollToBottom = true;
       this.saveUserConversations();
       this.syncView();
     };
     reader.readAsDataURL(file);
-    input.value = '';
   }
 
   downloadSharedFile(file: SharedFile) {
     if (!file.dataUrl) {
-      alert(`Tệp mẫu "${file.name}" chưa có dữ liệu tải về.`);
+      this.showToast(`Tệp "${file.name}" chưa có đường dẫn tải về.`);
       return;
     }
     const link = document.createElement('a');
     link.href = file.dataUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
     link.download = file.name;
     link.click();
   }
@@ -1149,9 +1478,15 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   openCreateGroupModal() {
-    if (!this.activeChat) return;
-    this.groupNameInput = `Nhóm ${this.activeChat.name}`;
-    this.selectedGroupMembers = [this.activeChat.name];
+    if (this.activeChat && !this.activeChat.isGroup) {
+      this.groupNameInput = `Nhóm ${this.activeChat.name}`;
+      this.selectedGroupMembers = [this.activeChat.name];
+      this.selectedGroupMemberIds = this.activeChat.targetUserId ? [this.activeChat.targetUserId] : [];
+    } else {
+      this.groupNameInput = '';
+      this.selectedGroupMembers = [];
+      this.selectedGroupMemberIds = [];
+    }
     this.showCreateGroupModal = true;
   }
 
@@ -1159,18 +1494,75 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.showCreateGroupModal = false;
   }
 
-  toggleGroupMember(name: string) {
-    const idx = this.selectedGroupMembers.indexOf(name);
-    if (idx === -1) {
-      this.selectedGroupMembers.push(name);
+  toggleGroupMemberSelection(contact: Contact) {
+    const idIdx = this.selectedGroupMemberIds.indexOf(contact.id);
+    if (idIdx === -1) {
+      this.selectedGroupMemberIds.push(contact.id);
     } else {
-      this.selectedGroupMembers.splice(idx, 1);
+      this.selectedGroupMemberIds.splice(idIdx, 1);
+    }
+
+    const nameIdx = this.selectedGroupMembers.indexOf(contact.name);
+    if (nameIdx === -1) {
+      this.selectedGroupMembers.push(contact.name);
+    } else {
+      this.selectedGroupMembers.splice(nameIdx, 1);
     }
   }
 
   createGroupChat() {
     const name = this.groupNameInput.trim();
-    if (!name || this.selectedGroupMembers.length === 0) return;
+    if (!name || this.selectedGroupMemberIds.length === 0) return;
+
+    if (this.authService.getToken()) {
+      this.isCreatingGroup = true;
+      this.syncView();
+      this.chatService.createGroupConversation(name, this.selectedGroupMemberIds).subscribe({
+        next: res => {
+          this.isCreatingGroup = false;
+          const groupConv: Conversation = {
+            id: res.id,
+            name: res.name || name,
+            avatar: '/avatars/avatar-purple.svg',
+            online: true,
+            statusText: 'Nhóm trò chuyện',
+            unreadCount: 0,
+            isGroup: true,
+            gender: 'Khác',
+            dob: '',
+            phone: '',
+            email: '',
+            bio: '',
+            sharedImages: [],
+            sharedFiles: [],
+            messages: []
+          };
+          this.conversations.unshift(groupConv);
+          this.subscribeConversationTopic(groupConv);
+          this.showCreateGroupModal = false;
+          this.activeTab = 'messages';
+          this.selectChat(groupConv);
+          this.chatService.sendMessage(res.id, `Đã tạo nhóm "${name}".`).subscribe({
+            next: dto => {
+              if (!groupConv.messages.some(m => m.id === dto.id)) {
+                groupConv.messages.push(this.mapBackendMessage(dto));
+              }
+              this.shouldScrollToBottom = true;
+              this.syncView();
+            },
+            error: () => {}
+          });
+          this.showToast(`Đã tạo nhóm "${name}"!`);
+          this.syncView();
+        },
+        error: err => {
+          this.isCreatingGroup = false;
+          this.showToast(err?.error?.message || 'Không thể tạo nhóm trò chuyện.');
+          this.syncView();
+        }
+      });
+      return;
+    }
 
     const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const groupChat: Conversation = {

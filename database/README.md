@@ -8,8 +8,8 @@ Cơ sở dữ liệu MySQL cho hệ thống Chat BLN.
 database/
 ├── README.md               ← File này
 ├── erd/
-│   ├── README.md           ← Sơ đồ ERD (Mermaid) toàn bộ hệ thống
-│   └── ...
+│   ├── README.md           ← Tài liệu & sơ đồ ERD (Mermaid + giải thích quan hệ)
+│   └── erd_chat_bln.svg    ← Ảnh sơ đồ ERD vector toàn bộ 5 bảng
 └── scripts/
     ├── README.md           ← Hướng dẫn chạy SQL scripts
     ├── db.sql              ← Schema chính (TV1) — DDL + sample data đầy đủ 5 bảng

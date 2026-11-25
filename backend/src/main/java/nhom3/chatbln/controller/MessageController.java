@@ -40,7 +40,7 @@ public class MessageController {
             Authentication authentication) {
 
         MessageDto message = messageService.sendMessage(
-                authentication.getName(), conversationId, request.getContent());
+                authentication.getName(), conversationId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(message);
     }

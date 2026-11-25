@@ -2,6 +2,7 @@ package nhom3.chatbln.controller;
 
 import nhom3.chatbln.dto.ConversationItemResponse;
 import nhom3.chatbln.dto.ConversationResponse;
+import nhom3.chatbln.dto.CreateGroupConversationRequest;
 import nhom3.chatbln.dto.CreatePrivateConversationRequest;
 import nhom3.chatbln.service.ConversationService;
 
@@ -43,6 +44,21 @@ public class ConversationController {
                 conversationService.createPrivateConversation(
                         authentication.getName(),
                         request.getTargetUserId()
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/group")
+    public ResponseEntity<ConversationResponse> createGroupConversation(
+            @Valid @RequestBody CreateGroupConversationRequest request,
+            Authentication authentication) {
+
+        ConversationResponse response =
+                conversationService.createGroupConversation(
+                        authentication.getName(),
+                        request.getName(),
+                        request.getMemberIds()
                 );
 
         return ResponseEntity.ok(response);

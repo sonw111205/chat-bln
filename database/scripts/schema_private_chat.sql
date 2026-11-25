@@ -24,7 +24,12 @@ CREATE TABLE IF NOT EXISTS users (
     username    VARCHAR(50)  NOT NULL,
     password    VARCHAR(255) NOT NULL,
     full_name   VARCHAR(100) NOT NULL,
-    avatar_url  VARCHAR(500) DEFAULT NULL,
+    email       VARCHAR(120) DEFAULT NULL,
+    phone       VARCHAR(20)  DEFAULT NULL,
+    gender      VARCHAR(20)  DEFAULT 'Khác',
+    dob         DATE         DEFAULT NULL,
+    bio         VARCHAR(300) DEFAULT NULL,
+    avatar_url  MEDIUMTEXT   DEFAULT NULL,
 
     is_online   BOOLEAN      NOT NULL DEFAULT FALSE,
     last_seen   DATETIME(3)  DEFAULT NULL,
@@ -35,6 +40,7 @@ CREATE TABLE IF NOT EXISTS users (
 
     CONSTRAINT uq_users_username UNIQUE (username),
 
+    INDEX idx_users_email     (email),
     INDEX idx_users_full_name (full_name),
     INDEX idx_users_online    (is_online)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -122,6 +128,10 @@ CREATE TABLE IF NOT EXISTS messages (
     sender_id         BIGINT  NOT NULL,
 
     content           TEXT    NOT NULL,
+    attachment_url    VARCHAR(500) DEFAULT NULL,
+    attachment_type   VARCHAR(20)  DEFAULT NULL,
+    attachment_name   VARCHAR(255) DEFAULT NULL,
+    attachment_size   VARCHAR(30)  DEFAULT NULL,
 
     created_at        DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 

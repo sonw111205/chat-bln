@@ -1,4 +1,4 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -32,7 +32,11 @@ export class ForgotPasswordComponent implements OnDestroy {
   countdown: number = 0;
   private timerInterval: any = null;
 
-  constructor(private router: Router, private authService: AuthService) {}
+  constructor(
+    private router: Router,
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnDestroy() {
     this.clearCountdown();
@@ -70,9 +74,11 @@ export class ForgotPasswordComponent implements OnDestroy {
       this.infoMessage = res.message || `Mã xác thực đã được gửi đến hộp thư Gmail (${emailTrim}).`;
       this.currentStep = 2;
       this.startCountdown(60);
+      this.cdr.detectChanges();
     } catch {
       this.isSending = false;
       this.errorMessage = 'Có lỗi xảy ra khi gửi mã OTP. Vui lòng thử lại!';
+      this.cdr.detectChanges();
     }
   }
 

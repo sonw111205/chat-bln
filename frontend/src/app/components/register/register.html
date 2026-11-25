@@ -1,102 +1,102 @@
-<div class="auth-shell">
-  <div class="auth-card auth-card-wide">
-    <div class="auth-brand">
-      <img src="/logo.svg" alt="Chat BLN" class="auth-logo">
+<div class="sys-auth-page">
+  <div class="sys-auth-card wide">
+    <div class="auth-header-inline">
+      <img src="/logo.svg" alt="Chat BLN" class="auth-logo-sm">
       <div>
-        <h1 class="auth-title">Tạo tài khoản Chat BLN</h1>
-        <p class="auth-subtitle">Điền thông tin hồ sơ để kết nối cùng bạn bè</p>
+        <h1 class="auth-title-sm">Tạo tài khoản Chat BLN</h1>
+        <p class="auth-subtitle">Hoàn tất hồ sơ để trò chuyện trên mọi thiết bị</p>
       </div>
     </div>
 
-    <div *ngIf="errorMessage" class="auth-alert auth-alert-danger" role="alert">
-      <i class="bi bi-exclamation-circle-fill"></i>
+    <div *ngIf="errorMessage" class="sys-banner sys-banner-danger" role="alert">
+      <i class="bi bi-exclamation-circle-fill mt-1"></i>
       <span>{{ errorMessage }}</span>
     </div>
 
-    <div *ngIf="successMessage" class="auth-alert auth-alert-success" role="alert">
-      <i class="bi bi-check-circle-fill"></i>
+    <div *ngIf="successMessage" class="sys-banner sys-banner-success" role="alert">
+      <i class="bi bi-check-circle-fill mt-1"></i>
       <span>{{ successMessage }}</span>
     </div>
 
-    <form (ngSubmit)="onRegister()" class="auth-form">
+    <form (ngSubmit)="onRegister()">
       <div class="row g-3 mb-3">
         <div class="col-7">
-          <label class="field-label">Họ & tên đệm <span class="text-danger">*</span></label>
-          <div class="field-input-wrap">
-            <i class="bi bi-person field-icon"></i>
-            <input type="text" class="field-input" [(ngModel)]="registerData.lastName" name="lastName" placeholder="Nguyễn Văn" required>
+          <label class="sys-field-label">Họ & tên đệm <span class="text-danger">*</span></label>
+          <div class="sys-input-wrap">
+            <i class="bi bi-person sys-input-icon"></i>
+            <input type="text" class="sys-input" [(ngModel)]="registerData.lastName" name="lastName" placeholder="Nguyễn Văn" autocomplete="family-name" required>
           </div>
         </div>
         <div class="col-5">
-          <label class="field-label">Tên <span class="text-danger">*</span></label>
-          <input type="text" class="field-input no-icon" [(ngModel)]="registerData.firstName" name="firstName" placeholder="An" required>
+          <label class="sys-field-label">Tên <span class="text-danger">*</span></label>
+          <input type="text" class="sys-input no-icon" [(ngModel)]="registerData.firstName" name="firstName" placeholder="An" autocomplete="given-name" required>
         </div>
       </div>
 
       <div class="row g-3 mb-3">
         <div class="col-sm-6">
-          <label class="field-label">Tên tài khoản <span class="text-danger">*</span></label>
-          <div class="field-input-wrap">
-            <i class="bi bi-at field-icon"></i>
-            <input type="text" class="field-input" [(ngModel)]="registerData.username" name="username" placeholder="username123" autocomplete="username" required>
+          <label class="sys-field-label">Username <span class="text-danger">*</span></label>
+          <div class="sys-input-wrap">
+            <i class="bi bi-at sys-input-icon"></i>
+            <input type="text" class="sys-input" [(ngModel)]="registerData.username" name="username" placeholder="username123" autocomplete="username" autocapitalize="none" required>
           </div>
         </div>
         <div class="col-sm-6">
-          <label class="field-label">Email <span class="text-danger">*</span></label>
-          <div class="field-input-wrap">
-            <i class="bi bi-envelope field-icon"></i>
-            <input type="email" class="field-input" [(ngModel)]="registerData.email" name="email" placeholder="email@example.com" autocomplete="email" required>
+          <label class="sys-field-label">Email <span class="text-danger">*</span></label>
+          <div class="sys-input-wrap">
+            <i class="bi bi-envelope sys-input-icon"></i>
+            <input type="email" inputmode="email" class="sys-input" [(ngModel)]="registerData.email" name="email" placeholder="email@domain.com" autocomplete="email" autocapitalize="none" required>
           </div>
         </div>
       </div>
 
       <div class="row g-3 mb-3">
-        <div class="col-sm-4">
-          <label class="field-label">Giới tính</label>
-          <select class="field-input no-icon" [(ngModel)]="registerData.gender" name="gender">
+        <div class="col-6 col-sm-4">
+          <label class="sys-field-label">Giới tính</label>
+          <select class="sys-input no-icon" [(ngModel)]="registerData.gender" name="gender">
             <option value="Nam">Nam</option>
             <option value="Nữ">Nữ</option>
             <option value="Khác">Khác</option>
           </select>
         </div>
-        <div class="col-sm-4">
-          <label class="field-label">Ngày sinh <span class="text-danger">*</span></label>
-          <input type="date" class="field-input no-icon" [(ngModel)]="registerData.dob" name="dob" required>
+        <div class="col-6 col-sm-4">
+          <label class="sys-field-label">Ngày sinh <span class="text-danger">*</span></label>
+          <input type="date" class="sys-input no-icon" [(ngModel)]="registerData.dob" name="dob" autocomplete="bday" required>
         </div>
-        <div class="col-sm-4">
-          <label class="field-label">Số điện thoại</label>
-          <input type="tel" class="field-input no-icon" [(ngModel)]="registerData.phone" name="phone" placeholder="09xx xxx xxx">
+        <div class="col-12 col-sm-4">
+          <label class="sys-field-label">Số điện thoại</label>
+          <input type="tel" inputmode="tel" class="sys-input no-icon" [(ngModel)]="registerData.phone" name="phone" placeholder="09xx xxx xxx" autocomplete="tel">
         </div>
       </div>
 
       <div class="row g-3 mb-3">
         <div class="col-sm-6">
-          <label class="field-label">Mật khẩu <span class="text-danger">*</span></label>
-          <div class="field-input-wrap">
-            <i class="bi bi-lock field-icon"></i>
-            <input [type]="showPassword ? 'text' : 'password'" class="field-input has-trailing" [(ngModel)]="registerData.password" name="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password" required>
-            <button type="button" class="field-trailing-btn" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'">
+          <label class="sys-field-label">Mật khẩu <span class="text-danger">*</span></label>
+          <div class="sys-input-wrap">
+            <i class="bi bi-lock sys-input-icon"></i>
+            <input [type]="showPassword ? 'text' : 'password'" class="sys-input has-trailing" [(ngModel)]="registerData.password" name="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password" required>
+            <button type="button" class="sys-trailing-btn" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'">
               <i class="bi" [class.bi-eye]="!showPassword" [class.bi-eye-slash]="showPassword"></i>
             </button>
           </div>
         </div>
         <div class="col-sm-6">
-          <label class="field-label">Xác nhận mật khẩu <span class="text-danger">*</span></label>
-          <div class="field-input-wrap">
-            <i class="bi bi-shield-check field-icon"></i>
-            <input [type]="showPassword ? 'text' : 'password'" class="field-input" [(ngModel)]="registerData.confirmPassword" name="confirmPassword" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
+          <label class="sys-field-label">Xác nhận mật khẩu <span class="text-danger">*</span></label>
+          <div class="sys-input-wrap">
+            <i class="bi bi-shield-check sys-input-icon"></i>
+            <input [type]="showPassword ? 'text' : 'password'" class="sys-input" [(ngModel)]="registerData.confirmPassword" name="confirmPassword" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
           </div>
         </div>
       </div>
 
-      <button type="submit" class="auth-submit-btn" [disabled]="isSubmitting">
-        <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+      <button type="submit" class="sys-btn-primary mt-2" [disabled]="isSubmitting">
+        <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
         <span>{{ isSubmitting ? 'Đang tạo tài khoản...' : 'Đăng ký tài khoản' }}</span>
       </button>
 
-      <p class="auth-footer-note">
+      <p class="auth-bottom-text">
         Đã có tài khoản?
-        <a routerLink="/login" class="auth-link">Đăng nhập ngay</a>
+        <a routerLink="/login" class="auth-text-link">Đăng nhập</a>
       </p>
     </form>
   </div>

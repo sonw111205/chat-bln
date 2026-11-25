@@ -9,7 +9,9 @@ import {
   FriendshipResponse,
   MessageDto,
   MessageHistoryResponse,
+  SendMessageAttachment,
   UpdateProfilePayload,
+  UploadResponse,
   UserProfileResponse,
   UserSearchResponse
 } from '../models/chat.models';
@@ -38,6 +40,13 @@ export class ChatService {
     });
   }
 
+  createGroupConversation(name: string, memberIds: number[]): Observable<ConversationResponse> {
+    return this.http.post<ConversationResponse>(`${environment.apiUrl}/conversations/group`, {
+      name,
+      memberIds
+    });
+  }
+
   getMessages(conversationId: number, before?: number, limit = 30): Observable<MessageHistoryResponse> {
     let params = new HttpParams().set('limit', limit.toString());
     if (before) {
@@ -49,10 +58,31 @@ export class ChatService {
     );
   }
 
-  sendMessage(conversationId: number, content: string): Observable<MessageDto> {
+  resolveAssetUrl(url?: string): string {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('/avatars/')) {
+      return url;
+    }
+    const baseOrigin = environment.apiUrl.replace(/\/api\/?$/, '');
+    return url.startsWith('/') ? `${baseOrigin}${url}` : `${baseOrigin}/${url}`;
+  }
+
+  uploadFile(file: File): Observable<UploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<UploadResponse>(`${environment.apiUrl}/uploads`, formData);
+  }
+
+  sendMessage(conversationId: number, content: string, attachment?: SendMessageAttachment): Observable<MessageDto> {
     return this.http.post<MessageDto>(
       `${environment.apiUrl}/conversations/${conversationId}/messages`,
-      { content }
+      {
+        content,
+        attachmentUrl: attachment?.attachmentUrl || null,
+        attachmentType: attachment?.attachmentType || null,
+        attachmentName: attachment?.attachmentName || null,
+        attachmentSize: attachment?.attachmentSize || null
+      }
     );
   }
 

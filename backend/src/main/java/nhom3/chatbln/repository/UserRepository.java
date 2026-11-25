@@ -16,8 +16,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Tìm tài khoản theo username
     Optional<User> findByUsername(String username);
 
+    // Tìm tài khoản theo email (không phân biệt hoa thường)
+    Optional<User> findByEmailIgnoreCase(String email);
+
     // Kiểm tra username đã tồn tại chưa
     boolean existsByUsername(String username);
+
+    // Kiểm tra email đã tồn tại chưa
+    boolean existsByEmailIgnoreCase(String email);
 
     @Query("""
     SELECT u FROM User u

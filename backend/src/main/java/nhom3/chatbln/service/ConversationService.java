@@ -196,6 +196,47 @@ public class ConversationService {
         return toResponse(conversation);
     }
 
+    @Transactional
+    public ConversationResponse createGroupConversation(
+            String currentUsername, String groupName, List<Long> memberIds) {
+
+        User creator = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+
+        if (groupName == null || groupName.isBlank()) {
+            throw new IllegalArgumentException("Tên nhóm không được để trống");
+        }
+
+        Conversation newConv = new Conversation();
+        newConv.setType(ConversationType.GROUP);
+        newConv.setName(groupName.trim());
+        newConv.setCreatedBy(creator);
+        final Conversation conversation = conversationRepository.save(newConv);
+
+        ConversationMember adminMember = new ConversationMember();
+        adminMember.setConversation(conversation);
+        adminMember.setUser(creator);
+        adminMember.setRole(ConversationMemberRole.ADMIN);
+        memberRepository.save(adminMember);
+
+        if (memberIds != null) {
+            java.util.Set<Long> addedUserIds = new java.util.HashSet<>();
+            addedUserIds.add(creator.getId());
+            for (Long memberId : memberIds) {
+                if (memberId == null || !addedUserIds.add(memberId)) continue;
+                userRepository.findById(memberId).ifPresent(target -> {
+                    ConversationMember cm = new ConversationMember();
+                    cm.setConversation(conversation);
+                    cm.setUser(target);
+                    cm.setRole(ConversationMemberRole.MEMBER);
+                    memberRepository.save(cm);
+                });
+            }
+        }
+
+        return toResponse(conversation);
+    }
+
     private ConversationResponse toResponse(Conversation conversation) {
         return new ConversationResponse(
                 conversation.getId(),

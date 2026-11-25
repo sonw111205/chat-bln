@@ -67,6 +67,9 @@ public class FriendshipController {
         return new FriendshipResponse(
                 friendship.getId(),
                 friendship.getRequester().getId(),
+                friendship.getRequester().getUsername(),
+                friendship.getRequester().getFullName(),
+                friendship.getRequester().getAvatarUrl(),
                 friendship.getAddressee().getId(),
                 friendship.getStatus(),
                 friendship.getCreatedAt()

@@ -49,6 +49,9 @@ export interface FriendResponse {
 export interface FriendshipResponse {
   id: number;
   requesterId: number;
+  requesterUsername?: string;
+  requesterFullName?: string;
+  requesterAvatarUrl?: string;
   addresseeId: number;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   createdAt: string;
@@ -99,11 +102,30 @@ export interface SenderDto {
   avatarUrl?: string;
 }
 
+export interface UploadResponse {
+  url: string;
+  fileName: string;
+  fileSize: string;
+  contentType: string;
+  kind: 'IMAGE' | 'VIDEO' | 'FILE';
+}
+
+export interface SendMessageAttachment {
+  attachmentUrl?: string;
+  attachmentType?: 'IMAGE' | 'VIDEO' | 'FILE' | 'LINK' | string;
+  attachmentName?: string;
+  attachmentSize?: string;
+}
+
 export interface MessageDto {
   id: number;
   conversationId: number;
   sender: SenderDto;
   content: string;
+  attachmentUrl?: string;
+  attachmentType?: string;
+  attachmentName?: string;
+  attachmentSize?: string;
   createdAt: string;
 }
 

@@ -2,6 +2,7 @@ package nhom3.chatbln.service;
 
 import nhom3.chatbln.dto.MessageDto;
 import nhom3.chatbln.dto.MessageHistoryResponse;
+import nhom3.chatbln.dto.SendMessageRequest;
 import nhom3.chatbln.dto.SenderDto;
 import nhom3.chatbln.entity.Conversation;
 import nhom3.chatbln.entity.Message;
@@ -92,6 +93,12 @@ public class MessageService {
 
     @Transactional
     public MessageDto sendMessage(String username, Long conversationId, String content) {
+        SendMessageRequest req = new SendMessageRequest(content);
+        return sendMessage(username, conversationId, req);
+    }
+
+    @Transactional
+    public MessageDto sendMessage(String username, Long conversationId, SendMessageRequest request) {
         User sender = userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng: " + username));
 
@@ -106,7 +113,11 @@ public class MessageService {
         Message message = new Message();
         message.setConversation(conversation);
         message.setSender(sender);
-        message.setContent(content);
+        message.setContent(request.getContent());
+        message.setAttachmentUrl(request.getAttachmentUrl());
+        message.setAttachmentType(request.getAttachmentType());
+        message.setAttachmentName(request.getAttachmentName());
+        message.setAttachmentSize(request.getAttachmentSize());
 
         message = messageRepository.save(message);
 
@@ -140,6 +151,10 @@ public class MessageService {
                 msg.getConversation().getId(),
                 sender,
                 msg.getContent(),
+                msg.getAttachmentUrl(),
+                msg.getAttachmentType(),
+                msg.getAttachmentName(),
+                msg.getAttachmentSize(),
                 msg.getCreatedAt()
         );
     }

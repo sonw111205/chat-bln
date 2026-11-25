@@ -43,7 +43,14 @@ export class RegisterComponent {
 
     // 1. Kiểm tra không được bỏ trống các trường
     if (!lastName.trim() || !firstName.trim() || !username.trim() || !email.trim() || !dob || !password || !confirmPassword) {
-      this.errorMessage = 'Vui lòng điền đầy đủ tất cả các trường thông tin!';
+      this.errorMessage = 'Vui lòng điền đầy đủ tất cả các trường thông tin bắt buộc!';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (username.trim().length < 3 || username.trim().length > 50) {
+      this.errorMessage = 'Tên tài khoản (Username) phải từ 3 đến 50 ký tự!';
+      this.cdr.detectChanges();
       return;
     }
 
@@ -113,7 +120,11 @@ export class RegisterComponent {
       },
       error: (err) => {
         this.isSubmitting = false;
-        this.errorMessage = err?.error?.message || 'Đăng ký tài khoản thất bại! Kiểm tra kết nối máy chủ.';
+        if (err?.status === 0) {
+          this.errorMessage = 'Không thể kết nối tới máy chủ Backend (cổng 8088)! Hãy kiểm tra server đã bật chưa.';
+        } else {
+          this.errorMessage = err?.error?.message || 'Đăng ký tài khoản thất bại! Vui lòng kiểm tra lại thông tin.';
+        }
         this.cdr.detectChanges();
       }
     });

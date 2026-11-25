@@ -2,6 +2,7 @@ package nhom3.chatbln.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -42,6 +43,20 @@ public class GlobalExceptionHandler {
                 .orElse("Dữ liệu gửi lên không hợp lệ");
 
         response.put("message", message);
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadableMessage(
+            HttpMessageNotReadableException exception
+    ) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", 400);
+        response.put("error", "Bad Request");
+        response.put("message", "Dữ liệu gửi lên không đúng định dạng (kiểm tra ngày sinh YYYY-MM-DD)");
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
