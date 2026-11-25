@@ -1601,12 +1601,42 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   clearChatHistory() {
     if (!this.activeChat) return;
-    if (!confirm(`Xóa toàn bộ lịch sử trò chuyện với "${this.activeChat.name}"?`)) return;
+    const targetChat = this.activeChat;
+    if (!confirm(`Xóa cuộc trò chuyện và toàn bộ lịch sử tin nhắn với "${targetChat.name}"?`)) return;
 
-    this.activeChat.messages = [];
-    this.activeChat.sharedImages = [];
-    this.activeChat.sharedFiles = [];
-    this.saveUserConversations();
+    const removeFromLocalState = () => {
+      this.wsService.unsubscribe(`/topic/conversations/${targetChat.id}`);
+      this.conversations = this.conversations.filter(c => c.id !== targetChat.id);
+      if (this.activeChat?.id === targetChat.id) {
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          this.activeChat = null;
+          this.mobileView = 'list';
+        } else {
+          this.activeChat = this.conversations.length > 0 ? this.conversations[0] : null;
+          if (this.activeChat) {
+            this.selectChat(this.activeChat, false);
+          }
+        }
+      }
+      this.saveUserConversations();
+      this.showToast(`Đã xóa cuộc trò chuyện "${targetChat.name}".`);
+      this.syncView();
+    };
+
+    if (this.authService.getToken()) {
+      this.chatService.deleteConversation(targetChat.id).subscribe({
+        next: () => {
+          removeFromLocalState();
+        },
+        error: err => {
+          this.showToast(err?.error?.message || 'Không thể xóa cuộc trò chuyện lúc này.');
+          this.syncView();
+        }
+      });
+      return;
+    }
+
+    removeFromLocalState();
   }
 
   toggleBlockChat() {

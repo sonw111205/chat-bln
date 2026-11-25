@@ -63,4 +63,17 @@ public class ConversationController {
 
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/{conversationId}")
+    public ResponseEntity<java.util.Map<String, Object>> deleteConversation(
+            @PathVariable Long conversationId,
+            Authentication authentication) {
+
+        conversationService.deleteConversation(authentication.getName(), conversationId);
+
+        return ResponseEntity.ok(java.util.Map.of(
+                "deleted", true,
+                "conversationId", conversationId
+        ));
+    }
 }

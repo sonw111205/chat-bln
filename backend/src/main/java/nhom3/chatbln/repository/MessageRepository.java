@@ -3,6 +3,7 @@ package nhom3.chatbln.repository;
 import nhom3.chatbln.entity.Message;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -35,4 +36,8 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
         @Param("beforeId") Long beforeId,
         Pageable pageable
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Message m WHERE m.conversation.id = :convId")
+    void deleteAllByConversationId(@Param("convId") Long conversationId);
 }

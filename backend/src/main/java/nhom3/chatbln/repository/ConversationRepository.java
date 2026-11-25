@@ -3,6 +3,7 @@ package nhom3.chatbln.repository;
 import nhom3.chatbln.entity.Conversation;
 import nhom3.chatbln.entity.ConversationType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,4 +31,8 @@ public interface ConversationRepository
             @Param("userId1") Long userId1,
             @Param("userId2") Long userId2
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Conversation c WHERE c.id = :convId")
+    void deleteConversationById(@Param("convId") Long conversationId);
 }

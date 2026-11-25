@@ -237,6 +237,38 @@ public class ConversationService {
         return toResponse(conversation);
     }
 
+    @Transactional
+    public void deleteConversation(String currentUsername, Long conversationId) {
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản hiện tại"));
+
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cuộc hội thoại"));
+
+        ConversationMember membership = memberRepository
+                .findByConversation_IdAndUser_Id(conversationId, currentUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Bạn không phải thành viên của cuộc hội thoại này"));
+
+        boolean isGroupCreatorOrAdmin = conversation.getType() == ConversationType.GROUP && (
+                membership.getRole() == ConversationMemberRole.ADMIN ||
+                (conversation.getCreatedBy() != null && conversation.getCreatedBy().getId().equals(currentUser.getId()))
+        );
+
+        if (conversation.getType() == ConversationType.PRIVATE || isGroupCreatorOrAdmin) {
+            // Xóa conversation_members trước để không vướng khóa ngoại last_read_message_id -> messages
+            memberRepository.deleteAllByConversationId(conversationId);
+            messageRepository.deleteAllByConversationId(conversationId);
+            conversationRepository.deleteConversationById(conversationId);
+        } else {
+            // Thành viên thường rời / xóa hội thoại nhóm khỏi danh sách của mình
+            memberRepository.deleteByConversationIdAndUserId(conversationId, currentUser.getId());
+            if (memberRepository.findByConversation_Id(conversationId).isEmpty()) {
+                messageRepository.deleteAllByConversationId(conversationId);
+                conversationRepository.deleteConversationById(conversationId);
+            }
+        }
+    }
+
     private ConversationResponse toResponse(Conversation conversation) {
         return new ConversationResponse(
                 conversation.getId(),

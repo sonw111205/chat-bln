@@ -47,6 +47,12 @@ export class ChatService {
     });
   }
 
+  deleteConversation(conversationId: number): Observable<{ deleted: boolean; conversationId: number }> {
+    return this.http.delete<{ deleted: boolean; conversationId: number }>(
+      `${environment.apiUrl}/conversations/${conversationId}`
+    );
+  }
+
   getMessages(conversationId: number, before?: number, limit = 30): Observable<MessageHistoryResponse> {
     let params = new HttpParams().set('limit', limit.toString());
     if (before) {
