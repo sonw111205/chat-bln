@@ -12,6 +12,7 @@ USE chat_bln;
 
 -- Xóa bảng theo thứ tự ngược lại của khóa ngoại nếu chạy lại script
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS friend_request_logs;
 DROP TABLE IF EXISTS hidden_messages;
 DROP TABLE IF EXISTS conversation_members;
 DROP TABLE IF EXISTS messages;
@@ -91,6 +92,34 @@ CREATE TABLE friendships (
 
     INDEX idx_friend_addressee_status (addressee_id, status),
     INDEX idx_friend_requester_status (requester_id, status)
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================
+-- 2b. FRIEND REQUEST LOGS (Giới hạn tối đa 5 lần/ngày/cặp chống spam)
+-- =====================================================
+
+CREATE TABLE friend_request_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    requester_id BIGINT NOT NULL,
+    addressee_id BIGINT NOT NULL,
+
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    CONSTRAINT fk_frl_requester
+        FOREIGN KEY (requester_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_frl_addressee
+        FOREIGN KEY (addressee_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    INDEX idx_frl_pair_time (requester_id, addressee_id, created_at)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci;

@@ -146,6 +146,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   friendSearchLoading: boolean = false;
   hasSearchedFriends: boolean = false;
   friendActionMessage: string = '';
+  friendActionIsError: boolean = false;
   receivedRequests: Array<{
     friendshipId: number;
     userId: number;
@@ -886,6 +887,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.friendSearchKeyword = '';
     this.friendSearchResults = [];
     this.friendActionMessage = '';
+    this.friendActionIsError = false;
     this.hasSearchedFriends = false;
     this.friendSearchLoading = false;
     this.showAddFriendModal = true;
@@ -948,16 +950,19 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   sendFriendRequestToUser(user: UserSearchResponse): void {
     this.friendActionMessage = '';
+    this.friendActionIsError = false;
     const token = this.authService.getToken();
 
     if (token) {
       this.chatService.sendFriendRequest(user.id).subscribe({
         next: () => {
           user.friendshipStatus = 'PENDING';
+          this.friendActionIsError = false;
           this.friendActionMessage = `Đã gửi lời mời kết bạn tới ${user.fullName || user.username}!`;
           this.syncView();
         },
         error: err => {
+          this.friendActionIsError = true;
           this.friendActionMessage = err?.error?.message || 'Không thể gửi lời mời kết bạn.';
           this.syncView();
         }

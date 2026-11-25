@@ -2,36 +2,45 @@ package nhom3.chatbln.service;
 
 import nhom3.chatbln.dto.FriendResponse;
 import nhom3.chatbln.dto.FriendshipEventDto;
+import nhom3.chatbln.entity.FriendRequestLog;
 import nhom3.chatbln.entity.Friendship;
 import nhom3.chatbln.entity.FriendshipStatus;
 import nhom3.chatbln.entity.User;
+import nhom3.chatbln.repository.FriendRequestLogRepository;
 import nhom3.chatbln.repository.FriendshipRepository;
 import nhom3.chatbln.repository.UserRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class FriendshipService {
 
+    public static final int MAX_DAILY_REQUESTS_PER_TARGET = 5;
+
     private final FriendshipRepository friendshipRepository;
+    private final FriendRequestLogRepository friendRequestLogRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     public FriendshipService(
             FriendshipRepository friendshipRepository,
+            FriendRequestLogRepository friendRequestLogRepository,
             UserRepository userRepository,
             SimpMessagingTemplate messagingTemplate
     ) {
         this.friendshipRepository = friendshipRepository;
+        this.friendRequestLogRepository = friendRequestLogRepository;
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
     }
 
     /**
-     * Gửi lời mời kết bạn.
+     * Gửi lời mời kết bạn (cho phép gửi lại khi bị từ chối hoặc đã hủy kết bạn, giới hạn tối đa 5 lần/ngày/người nhận).
      */
     @Transactional
     public Friendship sendRequest(String currentUsername, Long targetUserId) {
@@ -48,8 +57,13 @@ public class FriendshipService {
                         new IllegalArgumentException("Không tìm thấy người dùng cần kết bạn")
                 );
 
+        Long requesterId = requester.getId();
+        String requesterUsername = requester.getUsername();
+        Long addresseeId = addressee.getId();
+        String addresseeUsername = addressee.getUsername();
+
         // 3. Không cho phép tự kết bạn
-        if (requester.getId().equals(addressee.getId())) {
+        if (requesterId.equals(addresseeId)) {
             throw new IllegalArgumentException(
                     "Bạn không thể gửi lời mời kết bạn cho chính mình"
             );
@@ -59,10 +73,10 @@ public class FriendshipService {
         List<Friendship> existingRelationships =
                 friendshipRepository
                         .findByRequester_IdAndAddressee_IdOrRequester_IdAndAddressee_Id(
-                                requester.getId(),
-                                addressee.getId(),
-                                addressee.getId(),
-                                requester.getId()
+                                requesterId,
+                                addresseeId,
+                                addresseeId,
+                                requesterId
                         );
 
         // 5. Kiểm tra trạng thái quan hệ hiện tại
@@ -81,20 +95,45 @@ public class FriendshipService {
             }
         }
 
-        // 6. Nếu lời mời cũ đã bị từ chối, xóa để cho phép gửi lại
-        if (!existingRelationships.isEmpty()) {
-            friendshipRepository.deleteAll(existingRelationships);
+        // 6. Kiểm tra giới hạn tối đa 5 lần gửi lời mời kết bạn / ngày tới cùng một người nhận chống spam
+        LocalDate today = LocalDate.now();
+        LocalDateTime startOfToday = today.atStartOfDay();
+        LocalDateTime startOfTomorrow = today.plusDays(1).atStartOfDay();
+        long sentToday = friendRequestLogRepository
+                .countByRequester_IdAndAddressee_IdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                        requesterId,
+                        addresseeId,
+                        startOfToday,
+                        startOfTomorrow
+                );
+        if (sentToday >= MAX_DAILY_REQUESTS_PER_TARGET) {
+            throw new IllegalArgumentException(
+                    "Bạn đã gửi lời mời kết bạn tới người này tối đa "
+                            + MAX_DAILY_REQUESTS_PER_TARGET
+                            + " lần trong hôm nay. Vui lòng thử lại vào ngày mai."
+            );
         }
 
-        // 7. Tạo lời mời mới
-        Friendship friendship = new Friendship();
+        // 7. Nếu có lời mời cũ đã bị từ chối (REJECTED), xóa trực tiếp bằng JPQL flush ngay lập tức
+        //    để không vướng unique key uq_friendship khi INSERT bản ghi IDENTITY mới
+        if (!existingRelationships.isEmpty()) {
+            friendshipRepository.deleteBetweenUsers(requesterId, addresseeId);
+            requester = userRepository.findById(requesterId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người gửi"));
+            addressee = userRepository.findById(addresseeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng cần kết bạn"));
+        }
 
+        // 8. Tạo lời mời mới & ghi nhật ký chống spam theo ngày
+        Friendship friendship = new Friendship();
         friendship.setRequester(requester);
         friendship.setAddressee(addressee);
         friendship.setStatus(FriendshipStatus.PENDING);
 
         Friendship saved = friendshipRepository.save(friendship);
-        broadcastFriendshipEvent("FRIEND_REQUESTED", requester.getId(), requester.getUsername(), addressee.getId(), addressee.getUsername());
+        friendRequestLogRepository.save(new FriendRequestLog(requester, addressee));
+
+        broadcastFriendshipEvent("FRIEND_REQUESTED", requesterId, requesterUsername, addresseeId, addresseeUsername);
         return saved;
     }
 

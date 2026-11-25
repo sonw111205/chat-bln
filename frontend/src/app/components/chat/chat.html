@@ -1039,8 +1039,12 @@
         <button type="submit" class="sys-pill-btn primary px-3 flex-shrink-0" [disabled]="!friendSearchKeyword.trim()">Tìm</button>
       </form>
 
-      <div *ngIf="friendActionMessage" class="sys-banner sys-banner-info mb-2">
-        <i class="bi bi-info-circle-fill"></i>
+      <div
+        *ngIf="friendActionMessage"
+        class="sys-banner mb-2"
+        [class.sys-banner-info]="!friendActionIsError"
+        [class.sys-banner-danger]="friendActionIsError">
+        <i class="bi" [ngClass]="friendActionIsError ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'"></i>
         <span>{{ friendActionMessage }}</span>
       </div>
 
