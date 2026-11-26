@@ -1,17 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Chat BLN">
   <defs>
-    <linearGradient id="chatbln-tile" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1758EE"/>
-      <stop offset="100%" stop-color="#0A369D"/>
+    <linearGradient id="chatbln-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D62F8"/>
+      <stop offset="100%" stop-color="#0B3BC4"/>
     </linearGradient>
   </defs>
-  <!-- Precision Squircle Tile -->
-  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#chatbln-tile)"/>
-  <!-- Architectural Signal Aperture (Chat Tail + Open Beacon Ring) -->
-  <path d="M32 16C22.611 16 15 23.163 15 32C15 35.42 16.14 38.59 18.08 41.2L15.6 47.4C15.27 48.23 16.07 49.03 16.9 48.7L23.58 46.02C26.1 47.29 28.96 48 32 48C41.389 48 49 40.837 49 32C49 29.8 48.53 27.71 47.68 25.8" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Inner Precision Signal Bars -->
-  <rect x="24.5" y="29" width="4.4" height="8.5" rx="2.2" fill="#FFFFFF"/>
-  <rect x="31.5" y="24.5" width="4.4" height="13" rx="2.2" fill="#FFFFFF"/>
-  <!-- Live Realtime Beacon Node -->
-  <circle cx="43.5" cy="20.5" r="4.2" fill="#38BDF8"/>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#chatbln-bg)"/>
+  <path d="M22 24.5A10.5 10.5 0 0 1 32.5 14H47.8A3.2 3.2 0 0 1 51 17.2V26.5A10.5 10.5 0 0 1 44.438 36.233A13 13 0 0 0 31.5 24.5H22Z" fill="#8AD5FF"/>
+  <path d="M23.5 27H31.5A10.5 10.5 0 0 1 42 37.5V39.5A10.5 10.5 0 0 1 31.5 50H16.2A3.2 3.2 0 0 1 13 46.8V37.5A10.5 10.5 0 0 1 23.5 27Z" fill="#FFFFFF"/>
 </svg>

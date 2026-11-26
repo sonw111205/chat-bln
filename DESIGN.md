@@ -48,10 +48,10 @@ Hệ thống thiết kế tối giản, tập trung vào tốc độ đọc, đ�
 - **iOS (SwiftUI, iOS 18+)**: `TabView` / `NavigationStack` chuẩn HIG, Large Title tự thu gọn, `Form` `.insetGrouped`, SF Symbols đồng bộ Dynamic Type, vùng chạm tối thiểu `44×44 pt`.
 - **Android (Jetpack Compose, Material 3)**: Edge-to-edge `WindowInsets`, hỗ trợ Dynamic Color (Android 12+), tự động chuyển đổi `NavigationBar` (`< 600dp`) sang `NavigationRail` (`>= 600dp`), vùng chạm tối thiểu `48×48 dp`.
 
-## 5. Nhận diện Thương hiệu — Signal Aperture & Hệ thống Icon
+## 5. Nhận diện Thương hiệu — Dual Dialogue & Hệ thống Icon
 
-- **Logo chính (`Signal Aperture`)**: Hình squircle gradient Cobalt (`#1758EE -> #0A369D`) chứa khung khẩu độ hội thoại hình học hở góc trên-phải với đuôi góc dưới-trái, 2 thanh tín hiệu tăng dần bên trong và chấm beacon thời gian thực màu Sky Cyan (`#38BDF8`).
+- **Logo chính (`Dual Dialogue`)**: Hình squircle gradient Cobalt (`#1D62F8 -> #0B3BC4`) chứa hai bong bóng hội thoại đối xứng tâm 180° quanh trục `(32, 32)` (bong bóng trước màu trắng `#FFFFFF` góc neo dưới-trái, bong bóng sau màu Ice Sky `#8AD5FF` góc neo trên-phải), tách biệt bằng khoảng âm (`negative-space moat`) chính xác giúp sắc nét ở mọi kích thước từ `16px` favicon đến `1024px` App Icon và Monochrome.
 - **Triển khai đa nền tảng**:
-  - **Web**: [`frontend/public/logo.svg`](frontend/public/logo.svg) + hệ thống icon nét `1.75px` bo tròn (`round` cap/join) trong [`frontend/src/app/components/ui/icon.ts`](frontend/src/app/components/ui/icon.ts) (`brand`, `server`, `update`, ...).
+  - **Web**: [`frontend/public/logo.svg`](frontend/public/logo.svg), [`frontend/public/favicon.ico`](frontend/public/favicon.ico) + hệ thống icon nét `1.75px` bo tròn (`round` cap/join) trong [`frontend/src/app/components/ui/icon.ts`](frontend/src/app/components/ui/icon.ts).
   - **iOS**: `AppIcon-Light.png`, `AppIcon-Dark.png`, `AppIcon-Tinted.png` (`1024×1024` RGB không alpha cho iOS 18+) và vector `ChatBLNBrandMark` vẽ bằng `Canvas` trong `AppSettings.swift`.
   - **Android**: Adaptive Icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml` trong safe zone `66dp`), Android 13+ Monochrome Themed Icon (`ic_launcher_monochrome.xml`) và vector `QuietSignalBrandMark` vẽ bằng Compose `Canvas`.

@@ -63,17 +63,20 @@ function getCachedOrReadAsset(filePath, isImmutable) {
   return entry;
 }
 
+const HASHED_ASSET_RE = /-[A-Za-z0-9_-]{8}\.(js|mjs|css)$/;
+
 function sendFile(req, res, filePath, isSpaFallback = false) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const isMutableDoc = isSpaFallback || ext === '.html' || ext === '.webmanifest';
-  const cacheControl = isMutableDoc
-    ? 'no-store, no-cache, must-revalidate'
-    : 'public, max-age=31536000, immutable';
+  const fileName = path.basename(filePath);
+  const isImmutable = !isSpaFallback && HASHED_ASSET_RE.test(fileName);
+  const cacheControl = isImmutable
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store, no-cache, must-revalidate';
 
   let asset;
   try {
-    asset = getCachedOrReadAsset(filePath, !isMutableDoc);
+    asset = getCachedOrReadAsset(filePath, isImmutable);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('404 Not Found');
