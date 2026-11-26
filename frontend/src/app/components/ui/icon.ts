@@ -321,8 +321,9 @@ export type IconName =
           <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>
         }
         @case ('brand') {
-          <path d="M7.00,8.25 A5.25,5.25 0 0,1 12.25,3.00 H19.90 A1.60,1.60 0 0,1 21.50,4.60 V9.25 A5.25,5.25 0 0,1 18.22,14.12 A6.50,6.50 0 0,0 11.75,8.25 H7.00 Z" fill="currentColor" opacity="0.55" stroke="none"/>
-          <path d="M7.75,9.50 H11.75 A5.25,5.25 0 0,1 17.00,14.75 V15.75 A5.25,5.25 0 0,1 11.75,21.00 H4.10 A1.60,1.60 0 0,1 2.50,19.40 V14.75 A5.25,5.25 0 0,1 7.75,9.50 Z" fill="currentColor" stroke="none"/>
+          <path d="M5.49 2.85 H7.42 A0.88 0.88 0 0 1 8.30 3.73 V20.27 A0.88 0.88 0 0 1 7.42 21.15 H5.49 A1.76 1.76 0 0 1 3.73 19.39 V4.61 A1.76 1.76 0 0 1 5.49 2.85 Z" fill="currentColor" stroke="none"/>
+          <path d="M10.94 2.85 H15.21 A4.18 4.18 0 0 1 19.39 7.03 V7.03 A4.18 4.18 0 0 1 15.21 11.21 H10.42 A0.53 0.53 0 0 1 9.89 10.68 V3.90 A1.06 1.06 0 0 1 10.94 2.85 Z" fill="currentColor" opacity="0.62" stroke="none"/>
+          <path d="M10.42 12.79 H16.09 A4.18 4.18 0 0 1 20.27 16.97 V16.97 A4.18 4.18 0 0 1 16.09 21.15 H10.94 A1.06 1.06 0 0 1 9.89 20.10 V13.32 A0.53 0.53 0 0 1 10.42 12.79 Z" fill="currentColor" stroke="none"/>
         }
         @case ('server') {
           <rect x="2" y="3" width="20" height="7" rx="2"/>

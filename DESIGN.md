@@ -48,10 +48,11 @@ Hệ thống thiết kế tối giản, tập trung vào tốc độ đọc, đ�
 - **iOS (SwiftUI, iOS 18+)**: `TabView` / `NavigationStack` chuẩn HIG, Large Title tự thu gọn, `Form` `.insetGrouped`, SF Symbols đồng bộ Dynamic Type, vùng chạm tối thiểu `44×44 pt`.
 - **Android (Jetpack Compose, Material 3)**: Edge-to-edge `WindowInsets`, hỗ trợ Dynamic Color (Android 12+), tự động chuyển đổi `NavigationBar` (`< 600dp`) sang `NavigationRail` (`>= 600dp`), vùng chạm tối thiểu `48×48 dp`.
 
-## 5. Nhận diện Thương hiệu — Dual Dialogue & Hệ thống Icon
+## 5. Nhận diện Thương hiệu — B-Dialogue & Hệ thống Icon
 
-- **Logo chính (`Dual Dialogue`)**: Hình squircle gradient Cobalt (`#1D62F8 -> #0B3BC4`) chứa hai bong bóng hội thoại đối xứng tâm 180° quanh trục `(32, 32)` (bong bóng trước màu trắng `#FFFFFF` góc neo dưới-trái, bong bóng sau màu Ice Sky `#8AD5FF` góc neo trên-phải), tách biệt bằng khoảng âm (`negative-space moat`) chính xác giúp sắc nét ở mọi kích thước từ `16px` favicon đến `1024px` App Icon và Monochrome.
+- **Logo chính (`B-Dialogue`, thiết kế bằng `logo-design`, `100/100` `svg_audit.py`)**: Chữ **B** (BLN) hình học phẳng tuyệt đối (không gradient) gồm trục dọc vững và 2 bầu hội thoại đối hướng tách bởi khe âm chữ thập `18px`, trên nền squircle Precision Sapphire `#0F52BA` (`#FFFFFF` + `#BAE6FD`). Xem chi tiết tại [BRAND-GUIDELINES.md](docs/brand/BRAND-GUIDELINES.md).
 - **Triển khai đa nền tảng**:
-  - **Web**: [`frontend/public/logo.svg`](frontend/public/logo.svg), [`frontend/public/favicon.ico`](frontend/public/favicon.ico) + hệ thống icon nét `1.75px` bo tròn (`round` cap/join) trong [`frontend/src/app/components/ui/icon.ts`](frontend/src/app/components/ui/icon.ts).
-  - **iOS**: `AppIcon-Light.png`, `AppIcon-Dark.png`, `AppIcon-Tinted.png` (`1024×1024` RGB không alpha cho iOS 18+) và vector `ChatBLNBrandMark` vẽ bằng `Canvas` trong `AppSettings.swift`.
-  - **Android**: Adaptive Icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml` trong safe zone `66dp`), Android 13+ Monochrome Themed Icon (`ic_launcher_monochrome.xml`) và vector `QuietSignalBrandMark` vẽ bằng Compose `Canvas`.
+  - **Brand Kit Master**: [`docs/brand/chatbln-symbol-color.svg`](docs/brand/chatbln-symbol-color.svg), [`docs/brand/chatbln-app-icon.svg`](docs/brand/chatbln-app-icon.svg) và bộ biến thể [`docs/brand/variants/`](docs/brand/variants/).
+  - **Web**: [`frontend/public/logo.svg`](frontend/public/logo.svg), [`frontend/public/favicon.ico`](frontend/public/favicon.ico) + hệ thống icon nét `1.75px` bo tròn trong [`frontend/src/app/components/ui/icon.ts`](frontend/src/app/components/ui/icon.ts).
+  - **iOS**: `AppIcon-Light.png`, `AppIcon-Dark.png`, `AppIcon-Tinted.png` (`1024×1024` RGB phẳng cho iOS 18+) và vector `ChatBLNBrandMark` (`Canvas`) trong `AppSettings.swift`.
+  - **Android**: Adaptive Icon (`ic_launcher_background.xml` phẳng `#0F52BA`, `ic_launcher_foreground.xml` trong safe zone `66dp`), Android 13+ Monochrome Themed Icon (`ic_launcher_monochrome.xml`) và vector `QuietSignalBrandMark` (`Canvas`).
