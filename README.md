@@ -16,8 +16,8 @@
 | :--- | :--- | :--- |
 | **Web Application (Live)** | [https://chat-bln.fishu.io.vn](https://chat-bln.fishu.io.vn) | Phiên bản Web SPA hoạt động trực tiếp trên môi trường Production |
 | **Main Monorepo (Web + API + DB)** | [sonw111205/chat-bln](https://github.com/sonw111205/chat-bln) | Kho chính chứa Backend Spring Boot, Frontend Angular, Schema/ERD Database và cấu hình Nginx |
-| **Android Native App** | [fishuvn/chat-bln-android](https://github.com/fishuvn/chat-bln-android) | Ứng dụng Android viết lại **100% Rust** (`v3.0.0` — Dioxus `0.7.10`, Tokio, Reqwest + Rustls, STOMP 1.2 + kiểm tra cập nhật GitHub Releases) — phát hành 3 gói `.apk` tại [Releases](https://github.com/fishuvn/chat-bln-android/releases) |
-| **iOS Native App** | [fishuvn/chat-bln-ios](https://github.com/fishuvn/chat-bln-ios) | Ứng dụng iOS 18+ viết lại **100% Rust** (`v3.0.0` — Dioxus `0.7.10`, Tokio, Reqwest + Rustls, STOMP 1.2 + kiểm tra cập nhật GitHub Releases) — phát hành `.ipa` tại [Releases](https://github.com/fishuvn/chat-bln-ios/releases) |
+| **Android Native App** | [fishuvn/chat-bln-android](https://github.com/fishuvn/chat-bln-android) | Ứng dụng Android Native (`v4.0.0` — Kotlin, Jetpack Compose, Material Design 3 Adaptive, Dynamic Color & kiểm tra cập nhật GitHub Releases) — phát hành 3 gói `.apk` tại [Releases](https://github.com/fishuvn/chat-bln-android/releases) |
+| **iOS Native App** | [fishuvn/chat-bln-ios](https://github.com/fishuvn/chat-bln-ios) | Ứng dụng iOS Native (`v4.0.0` — Swift 6, SwiftUI iOS 18+, Apple HIG, Dynamic Type & kiểm tra cập nhật GitHub Releases) — phát hành `.ipa` tại [Releases](https://github.com/fishuvn/chat-bln-ios/releases) |
 
 ---
 
