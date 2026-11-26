@@ -28,3 +28,8 @@
 - Không kéo dãn sai tỷ lệ khung hình, không xoay góc biểu tượng.
 - Không thêm gradient, viền ngoài (outline stroke), hiệu ứng bóng mờ (drop shadow) hay chữ chồng lên biểu tượng.
 - Không đổi màu bầu hội thoại sang cặp màu có độ tương phản dưới chuẩn WCAG 2.2 AA (`4.5:1`).
+
+## 6. Default Avatars (User & Group)
+- **Default User Avatar (`default-avatar.svg` + 7 preset màu `avatar-blue/green/purple/teal/amber/rose/slate.svg`, `100/100` `svg_audit.py`)**: Hình tròn đồng tâm `128×128` với dáng người hình học capsule nổi trọn bên trong vòng tròn (không bị cắt cụt ở đáy), 2 tông màu đồng bộ `B-Dialogue` (`#0F52BA` + `#3B82F6` trên nền `#E6EFFC` Light / `#F8FAFC` + `#60A5FA` trên nền `#172554` Dark).
+- **Default Group Avatar (`group-avatar.svg`, `100/100` `svg_audit.py`)**: Hai dáng thành viên lồng nhau tách biệt bằng khe âm đồng tâm `5px` (`#0F52BA` phía trước + `#3B82F6` phía sau trên nền `#DBEAFE` Light / `#F8FAFC` + `#60A5FA` trên nền `#172554` Dark).
+- Đồng bộ pixel-for-pixel qua SVG trên Web (`frontend/public/avatars/`, bản gốc lưu tại `docs/brand/avatars/`) và native vector `Canvas` trên iOS (`AvatarView.swift`) + Android (`AvatarView.kt`).

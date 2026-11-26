@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none" role="img" aria-labelledby="t">
+  <title id="t">Ảnh đại diện nhóm</title>
+  <circle cx="64" cy="64" r="64" fill="#DBEAFE"/>
+  <circle cx="84" cy="49" r="12" fill="#3B82F6"/>
+  <path d="M71.52 70.00 H90.00 A17.00 17.00 0 0 1 107.00 87.00 A9.00 9.00 0 0 1 98.00 96.00 H75.71 A23.00 23.00 0 0 0 71.52 70.00 Z" fill="#3B82F6"/>
+  <circle cx="47" cy="45" r="15" fill="#0F52BA"/>
+  <path d="M39.00 68.00 H55.00 A18.00 18.00 0 0 1 73.00 86.00 V86.00 A10.00 10.00 0 0 1 63.00 96.00 H31.00 A10.00 10.00 0 0 1 21.00 86.00 V86.00 A18.00 18.00 0 0 1 39.00 68.00 Z" fill="#0F52BA"/>
+</svg>
