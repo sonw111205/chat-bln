@@ -55,7 +55,7 @@
 
 /* Distinct Shape/Style + Color Cues */
 .status-dot.online, .presence-swatch.online { background: var(--status-online); }
-.status-dot.idle, .presence-swatch.idle { background: var(--status-idle); border-radius: 3px; }
+.status-dot.idle, .presence-swatch.idle { background: var(--status-idle); }
 .status-dot.sleep, .presence-swatch.sleep { background: var(--status-sleep); }
 .status-dot.dnd, .presence-swatch.dnd { background: var(--status-danger); }
 .status-dot.offline, .presence-swatch.offline { background: var(--status-offline); }
