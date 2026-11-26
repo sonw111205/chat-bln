@@ -47,3 +47,11 @@ Hệ thống thiết kế tối giản, tập trung vào tốc độ đọc, đ�
 - **Web (Angular 22)**: Bố cục 3 vùng linh hoạt (`Navigation Rail 68px` + `List Pane 312px` + `Conversation Stage` + `Collapsible Details Drawer 320px`), tự động thu gọn về ngăn xếp đơn kèm thanh điều hướng đáy trên Mobile (`< 768px`) và chịu được độ rộng `320px` / zoom `200%`.
 - **iOS (SwiftUI, iOS 18+)**: `TabView` / `NavigationStack` chuẩn HIG, Large Title tự thu gọn, `Form` `.insetGrouped`, SF Symbols đồng bộ Dynamic Type, vùng chạm tối thiểu `44×44 pt`.
 - **Android (Jetpack Compose, Material 3)**: Edge-to-edge `WindowInsets`, hỗ trợ Dynamic Color (Android 12+), tự động chuyển đổi `NavigationBar` (`< 600dp`) sang `NavigationRail` (`>= 600dp`), vùng chạm tối thiểu `48×48 dp`.
+
+## 5. Nhận diện Thương hiệu — Signal Aperture & Hệ thống Icon
+
+- **Logo chính (`Signal Aperture`)**: Hình squircle gradient Cobalt (`#1758EE -> #0A369D`) chứa khung khẩu độ hội thoại hình học hở góc trên-phải với đuôi góc dưới-trái, 2 thanh tín hiệu tăng dần bên trong và chấm beacon thời gian thực màu Sky Cyan (`#38BDF8`).
+- **Triển khai đa nền tảng**:
+  - **Web**: [`frontend/public/logo.svg`](frontend/public/logo.svg) + hệ thống icon nét `1.75px` bo tròn (`round` cap/join) trong [`frontend/src/app/components/ui/icon.ts`](frontend/src/app/components/ui/icon.ts) (`brand`, `server`, `update`, ...).
+  - **iOS**: `AppIcon-Light.png`, `AppIcon-Dark.png`, `AppIcon-Tinted.png` (`1024×1024` RGB không alpha cho iOS 18+) và vector `ChatBLNBrandMark` vẽ bằng `Canvas` trong `AppSettings.swift`.
+  - **Android**: Adaptive Icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml` trong safe zone `66dp`), Android 13+ Monochrome Themed Icon (`ic_launcher_monochrome.xml`) và vector `QuietSignalBrandMark` vẽ bằng Compose `Canvas`.

@@ -52,7 +52,10 @@ export type IconName =
   | 'check-circle'
   | 'clock'
   | 'slash'
-  | 'play';
+  | 'play'
+  | 'brand'
+  | 'server'
+  | 'update';
 
 @Component({
   selector: 'app-icon',
@@ -79,7 +82,7 @@ export type IconName =
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width="1.8"
+      stroke-width="1.75"
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden="true"
@@ -316,6 +319,23 @@ export type IconName =
         }
         @case ('play') {
           <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>
+        }
+        @case ('brand') {
+          <path d="M12 4C7.58 4 4 7.36 4 11.5c0 1.62.54 3.12 1.46 4.35L4.3 19.2c-.15.42.24.81.66.66l3.48-1.38C9.54 18.82 10.74 19 12 19c4.42 0 8-3.36 8-7.5 0-1.05-.23-2.05-.64-2.96"/>
+          <line x1="9.5" y1="11" x2="9.5" y2="14"/>
+          <line x1="13" y1="9" x2="13" y2="14"/>
+          <circle cx="17.8" cy="6.2" r="2.1" fill="#38BDF8" stroke="none"/>
+        }
+        @case ('server') {
+          <rect x="2" y="3" width="20" height="7" rx="2"/>
+          <rect x="2" y="14" width="20" height="7" rx="2"/>
+          <line x1="6" y1="6.5" x2="6.01" y2="6.5"/>
+          <line x1="6" y1="17.5" x2="6.01" y2="17.5"/>
+        }
+        @case ('update') {
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M12 8v5l3 2"/>
         }
       }
     </svg>
